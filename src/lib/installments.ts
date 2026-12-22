@@ -4,30 +4,57 @@ export type InstallmentInfo = { n: number; amount: number } | null;
 
 // Consulta o parcelamento REAL do Mercado Pago (com juros já aplicados) para um
 // valor. Usa "master" como bandeira de referência (Visa/Master têm as mesmas
-// taxas nesta conta). Cacheado por 12h — as taxas raramente mudam.
+// taxas nesta conta). Cacheado por 1h.
 // O valor é baseado no preço do produto (sem frete); no checkout o MP mostra
 // o valor exato incluindo o frete.
+// Último aviso por motivo (evita 9 linhas iguais no log a cada render da home)
+let lastLogAt = 0;
+function logOnce(msg: string) {
+  if (Date.now() - lastLogAt < 10 * 60 * 1000) return;
+  lastLogAt = Date.now();
+  console.warn(`[installments] ${msg}`);
+}
+
 export async function getInstallment(priceReais: number): Promise<InstallmentInfo> {
-  const pk = process.env.NEXT_PUBLIC_MP_PUBLIC_KEY;
-  if (!pk) return null;
+  // trim: valor colado na Vercel com espaço/quebra de linha quebrava a URL.
+  // A public key é pública (vai pro navegador no checkout do MP); pode aparecer
+  // o prefixo no log pra diagnóstico.
+  const pk = (process.env.NEXT_PUBLIC_MP_PUBLIC_KEY ?? process.env.MP_PUBLIC_KEY ?? "").trim();
+  if (!pk) {
+    logOnce("sem NEXT_PUBLIC_MP_PUBLIC_KEY no build");
+    return null;
+  }
   const maxN = maxInstallments(priceReais);
 
   try {
     const url =
       `https://api.mercadopago.com/v1/payment_methods/installments` +
-      `?amount=${priceReais}&payment_method_id=master&locale=pt-BR&public_key=${pk}`;
-    const res = await fetch(url, { next: { revalidate: 43200 } });
-    if (!res.ok) return null;
+      `?amount=${priceReais}&payment_method_id=master&locale=pt-BR` +
+      `&public_key=${encodeURIComponent(pk)}`;
+    // 1h (era 12h): o Data Cache da Vercel sobrevive a deploys e guardaria por
+    // 12h uma resposta 200 vazia (ex.: conta nova ainda sem cartão liberado).
+    const res = await fetch(url, { next: { revalidate: 3600 } });
+    if (!res.ok) {
+      logOnce(
+        `MP respondeu ${res.status} (pk ${pk.slice(0, 12)}…, ${pk.length} chars): ${(await res.text()).slice(0, 200)}`
+      );
+      return null;
+    }
     const data = (await res.json()) as Array<{
-      payer_costs: Array<{ installments: number; installment_amount: number }>;
+      payer_costs?: Array<{ installments: number; installment_amount: number }>;
     }>;
-    const costs = data?.[0]?.payer_costs ?? [];
+    // A resposta traz uma entrada por emissor; usa a que tiver mais opções.
+    const costs = (Array.isArray(data) ? data : [])
+      .map((d) => d.payer_costs ?? [])
+      .sort((a, b) => b.length - a.length)[0] ?? [];
     // maior número de parcelas permitido pela nossa regra (<= maxN)
     const pc = costs
       .filter((c) => c.installments <= maxN)
       .sort((a, b) => b.installments - a.installments)[0];
+    if (!pc) logOnce(`MP 200 sem parcelas pra R$ ${priceReais} (${Array.isArray(data) ? data.length : "?"} entradas)`);
     return pc ? { n: pc.installments, amount: pc.installment_amount } : null;
-  } catch {
+  } catch (err) {
+    logOnce(`erro consultando o MP: ${String(err)}`);
     return null;
   }
 }

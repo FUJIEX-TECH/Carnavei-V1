@@ -3,6 +3,7 @@ import { mpPreference } from "@/lib/mercadopago";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { validatePromo } from "@/lib/promo";
+import { quoteShipping } from "@/lib/melhor-envio";
 
 type CheckoutBody = {
   shipping: {
@@ -37,7 +38,37 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Carrinho vazio" }, { status: 400 });
   }
 
-  const { shipping, address, promoCode } = (await req.json()) as CheckoutBody;
+  const { shipping: shippingFromClient, address, promoCode } = (await req.json()) as CheckoutBody;
+
+  // Frete: nunca confiar no preço vindo do navegador. Re-cota no Melhor Envio
+  // com o carrinho da sessão e o CEP do endereço e usa o valor do mesmo serviço.
+  if (!shippingFromClient?.id || !address?.cep) {
+    return NextResponse.json({ error: "Escolha o frete antes de pagar." }, { status: 400 });
+  }
+  const quote = await quoteShipping(
+    address.cep,
+    cart.map((i) => ({ slug: i.slug, qty: i.qty }))
+  );
+  if (!quote.ok) {
+    console.error("[checkout] re-cotação de frete falhou", quote.status, quote.error);
+    return NextResponse.json(
+      { error: "Não foi possível confirmar o frete. Tente novamente." },
+      { status: 502 }
+    );
+  }
+  const shipping = quote.options.find((o) => o.id === Number(shippingFromClient.id));
+  if (!shipping) {
+    return NextResponse.json(
+      { error: "Esse frete não está mais disponível. Recalcule o frete e tente de novo." },
+      { status: 409 }
+    );
+  }
+  if (Math.abs(shipping.price - Number(shippingFromClient.price)) >= 0.01) {
+    console.warn(
+      "[checkout] frete do navegador diferente da re-cotação; usando o do servidor",
+      { servico: shipping.id, navegador: shippingFromClient.price, servidor: shipping.price }
+    );
+  }
 
   // Busca produtos do banco para montar os items da preferência
   const slugs = cart.map((i) => i.slug);

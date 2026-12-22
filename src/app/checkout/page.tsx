@@ -173,6 +173,11 @@ export default function CheckoutPage() {
         sessionStorage.setItem("mp_order_total", String(orderTotal));
         sessionStorage.setItem("mp_order_items", String(cart.reduce((s, i) => s + i.qty, 0)));
         window.location.href = url;
+      } else {
+        // Ex.: frete mudou ou ficou indisponível na re-cotação do servidor
+        alert(data.error ?? "Não foi possível iniciar o pagamento. Tente novamente.");
+        if (res.status === 409) calculateShipping();
+        setSubmitting(false);
       }
     } catch {
       setSubmitting(false);
