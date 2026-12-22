@@ -17,8 +17,8 @@ function logOnce(msg: string) {
 
 export async function getInstallment(priceReais: number): Promise<InstallmentInfo> {
   // trim: valor colado na Vercel com espaço/quebra de linha quebrava a URL.
-  // A public key é pública (vai pro navegador no checkout do MP); pode aparecer
-  // o prefixo no log pra diagnóstico.
+  // Public key do MP tem 44 caracteres (APP_USR- + UUID). Com ~74 é o ACCESS
+  // TOKEN colado no lugar errado: o log avisa só pelo tamanho, sem o valor.
   const pk = (process.env.NEXT_PUBLIC_MP_PUBLIC_KEY ?? process.env.MP_PUBLIC_KEY ?? "").trim();
   if (!pk) {
     logOnce("sem NEXT_PUBLIC_MP_PUBLIC_KEY no build");
@@ -36,7 +36,7 @@ export async function getInstallment(priceReais: number): Promise<InstallmentInf
     const res = await fetch(url, { next: { revalidate: 3600 } });
     if (!res.ok) {
       logOnce(
-        `MP respondeu ${res.status} (pk ${pk.slice(0, 12)}…, ${pk.length} chars): ${(await res.text()).slice(0, 200)}`
+        `MP respondeu ${res.status} (chave com ${pk.length} caracteres; public key tem 44${pk.length > 60 ? ", parece access token" : ""}): ${(await res.text()).slice(0, 200)}`
       );
       return null;
     }
