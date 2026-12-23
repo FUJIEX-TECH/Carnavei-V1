@@ -188,6 +188,10 @@ export async function POST(req: Request) {
     preferenceId: preference.id,
     initPoint: preference.init_point,
     sandboxInitPoint: preference.sandbox_init_point,
+    // Valores que foram pro Mercado Pago (calculados no servidor): o navegador
+    // usa pra conferir o resumo e pro evento de conversão.
+    total: Math.round(totalAmount * 100) / 100,
+    shippingPrice: shipping.price,
   });
   } catch (err) {
     // Log completo no servidor; resposta genérica pro cliente (não vazar stack)
