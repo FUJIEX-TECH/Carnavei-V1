@@ -170,7 +170,8 @@ export default function CheckoutPage() {
       // que criaram a preferência são de teste.
       const url = data.initPoint ?? data.sandboxInitPoint;
       if (url) {
-        sessionStorage.setItem("mp_order_total", String(orderTotal));
+        // Total do servidor (o que foi pro Mercado Pago), não o do resumo
+        sessionStorage.setItem("mp_order_total", String(data.total ?? orderTotal));
         sessionStorage.setItem("mp_order_items", String(cart.reduce((s, i) => s + i.qty, 0)));
         window.location.href = url;
       } else {
