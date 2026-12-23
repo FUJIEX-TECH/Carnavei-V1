@@ -400,7 +400,7 @@ function Field({
   );
 }
 
-type AppliedPromo = { code: string; discountCents: number; label: string };
+type AppliedPromo = { code: string; discountCents: number; label: string; freeShipping?: boolean };
 
 function OrderSummary({
   cart, shipping, onPromoChange, onTotalChange,
@@ -441,7 +441,7 @@ function OrderSummary({
       });
       const data = await res.json();
       if (data.ok) {
-        const applied = { code: data.code, discountCents: data.discountCents, label: data.label };
+        const applied = { code: data.code, discountCents: data.discountCents, label: data.label, freeShipping: !!data.freeShipping };
         setPromo(applied);
         onPromoChange(applied.code);
         setPromoError(null);
@@ -462,7 +462,9 @@ function OrderSummary({
     onPromoChange(null);
   }
 
-  const shippingPrice = shipping?.price ?? 0;
+  // Cupom de frete grátis (FIXED com value 0, ver src/lib/promo.ts) zera o frete
+  const freeShipping = !!promo?.freeShipping;
+  const shippingPrice = freeShipping ? 0 : shipping?.price ?? 0;
   const discount = promo ? promo.discountCents / 100 : 0;
   const total = Math.max(0, itemsTotal + shippingPrice - discount);
 
@@ -532,7 +534,7 @@ function OrderSummary({
             <span>R$ {itemsTotal.toFixed(2).replace(".", ",")}</span>
           </div>
         )}
-        {promo && (
+        {promo && discount > 0 && (
           <div className="flex justify-between text-[var(--terracotta)]">
             <span>Desconto ({promo.code})</span>
             <span>− R$ {discount.toFixed(2).replace(".", ",")}</span>
@@ -541,7 +543,9 @@ function OrderSummary({
         {shipping && (
           <div className="flex justify-between text-[var(--ink-soft)]">
             <span>Frete ({shipping.name})</span>
-            <span>R$ {shippingPrice.toFixed(2).replace(".", ",")}</span>
+            <span className={freeShipping ? "text-[var(--terracotta)] font-semibold" : undefined}>
+              {freeShipping ? "Frete grátis" : `R$ ${shippingPrice.toFixed(2).replace(".", ",")}`}
+            </span>
           </div>
         )}
         {total > 0 && (

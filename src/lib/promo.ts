@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 
 export type PromoResult =
-  | { ok: true; code: string; discountCents: number; label: string }
+  | { ok: true; code: string; discountCents: number; label: string; freeShipping: boolean }
   | { ok: false; error: string };
 
 // Valida um cupom contra o subtotal (em centavos) e retorna o desconto.
@@ -27,6 +27,14 @@ export async function validatePromo(
       error: `Válido para pedidos a partir de ${brl(promo.minOrder)}.`,
     };
 
+  // REGRA DO FRETE GRÁTIS (23/12/2026, sem migration): cupom FIXED com value 0
+  // significa FRETE GRÁTIS. Não desconta nada dos produtos; o checkout zera o
+  // frete (a preferência do MP vai sem item de frete) e o webhook grava o pedido
+  // com frete 0. Pra criar um cupom de frete grátis: type FIXED, value 0.
+  if (promo.type === "FIXED" && promo.value === 0) {
+    return { ok: true, code, discountCents: 0, label: "Frete grátis", freeShipping: true };
+  }
+
   // value: pontos percentuais (percent) ou centavos (fixed)
   const discountCents =
     promo.type === "PERCENT"
@@ -36,7 +44,7 @@ export async function validatePromo(
   const label =
     promo.type === "PERCENT" ? `${promo.value}% off` : `${brl(promo.value)} off`;
 
-  return { ok: true, code, discountCents, label };
+  return { ok: true, code, discountCents, label, freeShipping: false };
 }
 
 function brl(cents: number) {
