@@ -56,7 +56,7 @@ export async function POST(req: Request) {
       { status: 502 }
     );
   }
-  const shipping = quote.options.find((o) => o.id === Number(shippingFromClient.id));
+  let shipping = quote.options.find((o) => o.id === Number(shippingFromClient.id));
   if (!shipping) {
     return NextResponse.json(
       { error: "Esse frete não está mais disponível. Recalcule o frete e tente de novo." },
@@ -100,15 +100,21 @@ export async function POST(req: Request) {
   let appliedPromo: { code: string; discount: number } | null = null;
   if (promoCode) {
     const result = await validatePromo(promoCode, subtotalProdutosCents);
-    if (result.ok && result.discountCents > 0) {
+    if (result.ok && result.freeShipping) {
+      // Cupom de frete grátis (FIXED com value 0, ver src/lib/promo.ts): zera o
+      // frete; o metadata leva price 0 e o webhook grava o pedido com frete 0.
+      appliedPromo = { code: result.code, discount: 0 };
+      shipping = { ...shipping, price: 0 };
+    } else if (result.ok && result.discountCents > 0) {
       appliedPromo = { code: result.code, discount: result.discountCents };
       const fator = (subtotalProdutosCents - result.discountCents) / subtotalProdutosCents;
       for (const it of items) it.unit_price = Math.round(it.unit_price * fator * 100) / 100;
     }
   }
 
-  // Item de frete (sem desconto)
-  items.push({
+  // Item de frete (sem desconto). Com frete grátis não entra item (o MP não
+  // aceita unit_price 0).
+  if (shipping.price > 0) items.push({
     id: `frete-${shipping.id}`,
     title: `Frete ${shipping.name} (${shipping.company})`,
     quantity: 1,
