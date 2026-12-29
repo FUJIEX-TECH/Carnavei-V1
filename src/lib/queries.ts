@@ -23,6 +23,9 @@ type DbProduct = Awaited<ReturnType<typeof db.product.findFirst>> & {
   }>;
 };
 
+// O banco não garante a ordem dos tamanhos
+const ORDEM_TAMANHOS = ["PP", "P", "M", "G", "GG"];
+
 function toProduct(p: NonNullable<DbProduct>): Product {
   const sizeAttr = p.variants[0]?.attributeValues.find(
     (av) => av.attribute.name === "Tamanho"
@@ -34,7 +37,8 @@ function toProduct(p: NonNullable<DbProduct>): Product {
         .filter((av) => av.attribute.name === "Tamanho")
         .map((av) => av.value)
     )
-    .filter((v, i, arr) => arr.indexOf(v) === i);
+    .filter((v, i, arr) => arr.indexOf(v) === i)
+    .sort((a, b) => ORDEM_TAMANHOS.indexOf(a) - ORDEM_TAMANHOS.indexOf(b));
 
   const soldOutSizes = p.variants
     .filter((v) => v.stock === 0)

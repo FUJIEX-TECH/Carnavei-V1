@@ -31,7 +31,7 @@ const produtos = [
     details: "Chapéu cowboy preto com textura brilhante · sol dourado em relevo · medalhões com centro espelhado · faixa de estrelas com strass · galão dourado com guizos na borda",
     heroPosition: "50% 8%", home: true,
     foto: 2, thumb: 9, total: 9,
-    price: 20000, stock: 7, size: "Único",
+    price: 20000, stock: 7, sizes: ["Único"],
     weight: 400, width: 30, height: 35, length: 45,
     pendente: [],
   },
@@ -44,7 +44,7 @@ const produtos = [
     details: "Feito sob medida · pedraria de ABS prateada · 5 flores na faixa da frente · alças trançadas · corrente fina e fecho mosquetão nas costas · biquíni das fotos não incluso",
     heroPosition: "50% 60%", home: true,
     foto: 2, thumb: 2, total: 10, porUltimo: 1,
-    price: 20000, stock: 12, size: "Sob medida",
+    price: 20000, stock: 12, sizes: ["PP", "P", "M", "G", "GG"],
     weight: 200, width: 15, height: 8, length: 26,
     pendente: [],
   },
@@ -57,7 +57,7 @@ const produtos = [
     details: "Armação transparente · lentes escuras · arabescos em tom prata · flores de pedras com centro perolado · correntes pendentes dos dois lados",
     heroPosition: "45% 45%", home: true,
     foto: 4, thumb: 10, total: 11, porUltimo: 1,
-    price: 9000, stock: 11, size: "Único",
+    price: 9000, stock: 11, sizes: ["Único"],
     weight: 300, width: 25, height: 5, length: 30,
     pendente: ["peso"],
   },
@@ -70,7 +70,7 @@ const produtos = [
     details: "Vendido por unidade · encaixe de orelha em tom prata · correntes finas com bolinhas · conchas · discos furta-cor",
     heroPosition: "80% 45%", home: true,
     foto: 2, thumb: 5, total: 10,
-    price: 8000, stock: 4, size: "Único",
+    price: 8000, stock: 4, sizes: ["Único"],
     weight: 300, width: 15, height: 5, length: 20,
     pendente: ["peso"],
   },
@@ -84,7 +84,7 @@ const produtos = [
     heroPosition: "center 45%", home: false,
     foto: 1, thumb: 1, total: 12,
     price: 9000, stock: 10, // montada na hora: 10 é só pra não aparecer esgotada
-    size: "Único",
+    sizes: ["Único"],
     weight: 300, width: 15, height: 5, length: 20,
     pendente: ["peso"],
   },
@@ -140,23 +140,25 @@ async function main() {
         const attribute = await tx.productAttribute.create({
           data: { name: "Tamanho", productId: product.id },
         });
-        const value = await tx.attributeValue.create({
-          data: { value: p.size, attributeId: attribute.id },
-        });
-        await tx.productVariant.create({
-          data: {
-            sku: `${p.slug}-unico`,
-            price: p.price,
-            stock: p.stock,
-            images: [],
-            weight: p.weight,
-            width: p.width,
-            height: p.height,
-            length: p.length,
-            productId: product.id,
-            attributeValues: { connect: { id: value.id } },
-          },
-        });
+        for (const size of p.sizes) {
+          const value = await tx.attributeValue.create({
+            data: { value: size, attributeId: attribute.id },
+          });
+          await tx.productVariant.create({
+            data: {
+              sku: `${p.slug}-${size === "Único" ? "unico" : size.toLowerCase()}`,
+              price: p.price,
+              stock: p.stock,
+              images: [],
+              weight: p.weight,
+              width: p.width,
+              height: p.height,
+              length: p.length,
+              productId: product.id,
+              attributeValues: { connect: { id: value.id } },
+            },
+          });
+        }
       }, { timeout: 20000 });
       console.log(`  cadastrado: ${rotulo}`);
     }

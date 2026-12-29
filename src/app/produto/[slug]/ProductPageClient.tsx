@@ -18,7 +18,8 @@ export function ProductPageClient({
   others: Product[];
   installment?: string | null;
 }) {
-  const [size, setSize] = useState(product.sizes[0] ?? "");
+  const sobMedida = product.details.startsWith("Feito sob medida");
+  const [size, setSize] = useState(product.sizes.includes("M") ? "M" : product.sizes[0] ?? "");
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -237,10 +238,10 @@ export function ProductPageClient({
           </div>
         </div>
 
-        {product.sizes.includes("Sob medida") && (
+        {sobMedida && (
           <p className="pdp-sob-medida">
-            <strong>Feito sob medida pra você.</strong> Depois da compra, a gente te chama no
-            WhatsApp pra pedir o tamanho do sutiã, a altura e o comprimento do busto.
+            <strong>Feito sob medida pra você.</strong> Escolha o tamanho mais próximo. Depois
+            da compra, a gente te chama no WhatsApp pra acertar as medidas.
           </p>
         )}
 
@@ -291,10 +292,10 @@ export function ProductPageClient({
         <button className="pdp-details-trigger" onClick={scrollToDetails}>
           Detalhes ↓
         </button>
-        {product.sizes.includes("Sob medida") && (
+        {sobMedida && (
           <p className="pdp-sob-medida-barra">
-            <strong>Feito sob medida.</strong> Depois da compra, pedimos no WhatsApp o tamanho do
-            sutiã, a altura e o comprimento do busto.
+            <strong>Feito sob medida.</strong> Escolha o tamanho mais próximo. Depois da compra,
+            acertamos as medidas no WhatsApp.
           </p>
         )}
         <button className="pdp-add-btn pdp-details-cta" onClick={handleAdd}>
