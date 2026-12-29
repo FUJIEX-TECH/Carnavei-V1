@@ -16,6 +16,21 @@ const nextConfig: NextConfig = {
     "tali.fujiex.com.br",
     "carnavei.fujiextech.com",
   ],
+  // TEMPORÁRIO (29/12/2026): o site de teste mostra a prévia da loja do
+  // Carnaval, que roda no computador do Rafael, para sócios e cliente verem.
+  // Não levar para a main. Para a staging voltar ao normal, reverter o commit.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/:path*",
+          destination: "https://desktop-4hb1ot7.tailbf2363.ts.net:8443/:path*",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
 };
 
 export default nextConfig;
