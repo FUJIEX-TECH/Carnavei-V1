@@ -385,6 +385,8 @@
 }
 .cv-top img { height: 56px; width: auto; display: block; }
 .cv-top.on-dark img { filter: brightness(0) invert(1); opacity: .94; }
+/* Fundo creme ("Todos os produtos"): o wordmark é branco e sumia */
+.cv-top:not(.on-dark) img { filter: brightness(0); opacity: .86; }
 
 .cv-cart-btn {
   position: absolute;
