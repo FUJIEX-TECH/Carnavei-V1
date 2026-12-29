@@ -119,7 +119,9 @@ export function StorefrontApp({
           }
         });
       },
-      { root: null, threshold: 0.5 }
+      // Ativa é a seção que cruza o meio da tela. Com threshold 0.5 a grade
+      // nunca ativava quando ficava mais alta que duas telas (celular, 10+ produtos).
+      { root: null, rootMargin: "-50% 0px -50% 0px", threshold: 0 }
     );
 
     sections.forEach(s => observer.observe(s));
