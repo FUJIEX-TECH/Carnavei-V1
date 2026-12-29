@@ -1,0 +1,164 @@
+// Cadastra os produtos do Carnaval 2027. Não apaga nem altera nada que já existe.
+//
+//   npx tsx prisma/add-carnaval-2027.ts                              só mostra o que faria
+//   npx tsx prisma/add-carnaval-2027.ts --aplicar                    cadastra os que não têm pendência
+//   npx tsx prisma/add-carnaval-2027.ts --aplicar --com-pendencias   cadastra todos (só no banco de desenvolvimento)
+//
+// "pendente" lista o que ainda é provisório. Resolveu com a Carnavei: corrija o valor e tire da lista.
+// Publique as fotos (public/images) antes de cadastrar na loja no ar.
+import { config } from "dotenv";
+import { resolve } from "path";
+config({ path: resolve(process.cwd(), ".env") });
+
+import { neonConfig } from "@neondatabase/serverless";
+import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaClient } from "../src/generated/prisma/client";
+import ws from "ws";
+
+neonConfig.webSocketConstructor = ws;
+
+const fotos = (slug: string, total: number) =>
+  Array.from({ length: total }, (_, i) => `/images/${slug}-${i + 1}.jpg`);
+
+const produtos = [
+  {
+    slug: "chapeu-deusa-do-sol",
+    name: "Chapéu Deusa do Sol",
+    category: "Chapéu",
+    tagline: "O sol sai junto com você.",
+    blurb: "Chapéu cowboy preto com brilho, um sol dourado de rosto esculpido na frente e medalhões espelhados em volta da copa. Na borda, uma fileira de guizos dourados balança a cada passo.",
+    details: "Chapéu cowboy preto com textura brilhante · sol dourado em relevo · medalhões com centro espelhado · faixa de estrelas com strass · galão dourado com guizos na borda",
+    heroPosition: "center 25%",
+    foto: 2, thumb: 9, total: 9,
+    price: 20000, stock: 7, size: "Único",
+    weight: 400, width: 30, height: 35, length: 45,
+    pendente: ["nome", "peso com a caixa", "tamanho"],
+  },
+  {
+    slug: "top-flor-de-prata",
+    name: "Top Flor de Prata",
+    category: "Top",
+    tagline: "Cinco flores e o look está pronto.",
+    blurb: "Cinco flores de bolinhas prateadas, ligadas uma na outra, com alças trançadas do mesmo jeito. Vai por cima do biquíni, do body ou da camiseta e resolve o look do bloco.",
+    details: "Bolinhas em tom prata · 5 flores na faixa da frente · alças trançadas · corrente fina e fecho mosquetão nas costas · biquíni das fotos não incluso",
+    heroPosition: "center 40%",
+    foto: 2, thumb: 2, total: 10,
+    price: 20000, stock: 12, size: "Único",
+    weight: 300, width: 12, height: 2, length: 17,
+    pendente: ["nome", "peso e medidas", "tamanho"],
+  },
+  {
+    slug: "oculos-mirage",
+    name: "Óculos Mirage",
+    category: "Óculos",
+    tagline: "Chega antes de você.",
+    blurb: "Armação transparente, lente escura e arabescos prateados nas laterais. Em cada canto, uma flor de pedras com centro perolado solta correntes que acompanham cada movimento.",
+    details: "Armação transparente · lentes escuras · arabescos em tom prata · flores de pedras com centro perolado · correntes pendentes dos dois lados",
+    heroPosition: "center 35%",
+    foto: 1, thumb: 10, total: 11,
+    price: 9000, stock: 11, size: "Único",
+    weight: 300, width: 12, height: 2, length: 17,
+    pendente: ["nome", "peso e medidas"],
+  },
+  {
+    slug: "earcuff-iara",
+    name: "Earcuff Iara",
+    category: "Brinco",
+    tagline: "O mar pendurado na orelha.",
+    blurb: "Earcuff prateado que contorna a orelha inteira. Dele descem correntes finas com conchas e discos furta-cor, como quem acabou de sair da água.",
+    details: "Encaixe de orelha em tom prata · correntes finas com bolinhas · conchas · discos furta-cor",
+    heroPosition: "center 45%",
+    foto: 2, thumb: 5, total: 10,
+    price: 8000, stock: 4, size: "Único",
+    weight: 300, width: 12, height: 2, length: 17,
+    pendente: ["nome", "peso e medidas", "vendido por unidade ou par"],
+  },
+  {
+    slug: "choker-franjas",
+    name: "Choker Franjas",
+    category: "Choker",
+    tagline: "Impossível passar em silêncio.",
+    blurb: "Gargantilha de quatro fios em tom prata, com bolinhas, corrente e esferas grandes. As franjas têm comprimentos diferentes e trazem dois pingentes de sino gravados. Quando você se mexe, a peça inteira se mexe.",
+    details: "4 fios em tom prata · 11 franjas de comprimentos diferentes · 2 pingentes em forma de sino · fecho mosquetão na nuca",
+    heroPosition: "center 45%",
+    foto: 1, thumb: 1, total: 12,
+    price: 10000, stock: 1, size: "Único",
+    weight: 300, width: 12, height: 2, length: 17,
+    pendente: ["nome", "preço", "quantidade", "peso e medidas"],
+  },
+];
+
+async function main() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL não definida no .env");
+  const aplicar = process.argv.includes("--aplicar");
+  const comPendencias = process.argv.includes("--com-pendencias");
+
+  const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: url }) } as never);
+  try {
+    for (const p of produtos) {
+      const rotulo = `${p.name} (R$ ${(p.price / 100).toFixed(2)}, estoque ${p.stock})`;
+      if (await prisma.product.findUnique({ where: { slug: p.slug } })) {
+        console.log(`  já existe, pulando: ${rotulo}`);
+        continue;
+      }
+      if (p.pendente.length) console.log(`  a confirmar em ${p.name}: ${p.pendente.join(", ")}`);
+      if (p.pendente.length && !comPendencias) {
+        console.log(`  não cadastrado: ${rotulo}`);
+        continue;
+      }
+      if (!aplicar) {
+        console.log(`  cadastraria: ${rotulo}`);
+        continue;
+      }
+
+      const todas = fotos(p.slug, p.total);
+      const capa = todas[p.foto - 1];
+      const imgs = [capa, ...todas.filter((f) => f !== capa)]; // capa abre a galeria
+      await prisma.$transaction(async (tx) => {
+        const product = await tx.product.create({
+          data: {
+            slug: p.slug,
+            name: p.name,
+            category: p.category,
+            eyebrow: "Carnaval 2027",
+            tagline: p.tagline,
+            blurb: p.blurb,
+            details: p.details,
+            hero: capa,
+            heroPosition: p.heroPosition,
+            heroExclude: true,
+            thumbnail: todas[p.thumb - 1],
+            images: imgs,
+            status: "ACTIVE",
+          },
+        });
+        const attribute = await tx.productAttribute.create({
+          data: { name: "Tamanho", productId: product.id },
+        });
+        const value = await tx.attributeValue.create({
+          data: { value: p.size, attributeId: attribute.id },
+        });
+        await tx.productVariant.create({
+          data: {
+            sku: `${p.slug}-unico`,
+            price: p.price,
+            stock: p.stock,
+            images: [],
+            weight: p.weight,
+            width: p.width,
+            height: p.height,
+            length: p.length,
+            productId: product.id,
+            attributeValues: { connect: { id: value.id } },
+          },
+        });
+      }, { timeout: 20000 });
+      console.log(`  cadastrado: ${rotulo}`);
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
