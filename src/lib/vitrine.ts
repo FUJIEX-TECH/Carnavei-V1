@@ -6,7 +6,7 @@ export const DESTAQUES = [
   "top-flor-de-prata",
   "oculos-mirage",
   "earcuff-iara",
-  "choker-franjas",
+  "choker-euforia",
 ];
 
 // Quantos produtos abrem a home em tela cheia: os primeiros da vitrine com heroExclude = false.

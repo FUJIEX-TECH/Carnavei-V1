@@ -237,6 +237,13 @@ export function ProductPageClient({
           </div>
         </div>
 
+        {product.sizes.includes("Sob medida") && (
+          <p className="pdp-sob-medida">
+            <strong>Feito sob medida pra você.</strong> Depois da compra, a gente te chama no
+            WhatsApp pra pedir o tamanho do sutiã, a altura e o comprimento do busto.
+          </p>
+        )}
+
         <button className="pdp-add-btn" onClick={handleAdd}>
           Adicionar à sacola
         </button>
@@ -284,6 +291,12 @@ export function ProductPageClient({
         <button className="pdp-details-trigger" onClick={scrollToDetails}>
           Detalhes ↓
         </button>
+        {product.sizes.includes("Sob medida") && (
+          <p className="pdp-sob-medida-barra">
+            <strong>Feito sob medida.</strong> Depois da compra, pedimos no WhatsApp o tamanho do
+            sutiã, a altura e o comprimento do busto.
+          </p>
+        )}
         <button className="pdp-add-btn pdp-details-cta" onClick={handleAdd}>
           Adicionar à sacola
         </button>

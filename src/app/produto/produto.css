@@ -155,6 +155,18 @@
   animation: pdpFadeIn 200ms ease;
 }
 
+.pdp-sob-medida {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  border-left: 2px solid var(--terracotta);
+  padding-left: 10px;
+  margin: 0 0 18px;
+}
+
+/* No celular a barra do botão cobriria o aviso acima: ele vai dentro dela */
+.pdp-sob-medida-barra { display: none; }
+
 .pdp-shipping {
   font-size: 10.5px;
   color: #9A9298;
@@ -624,6 +636,15 @@
   .pdp-left .pdp-add-btn     { display: none; }
   .pdp-left .pdp-added       { display: none; }
   .pdp-left .pdp-shipping    { display: none; }
+  .pdp-sob-medida { display: none; }
+  .pdp-sob-medida-barra {
+    display: block;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--ink-soft);
+    margin: 0 0 8px;
+  }
   /* Pills de tamanho e qtde substituídas por dropdowns no mobile */
   .pdp-left .pdp-label       { display: none; }
   .pdp-left .pdp-sizes       { display: none; }

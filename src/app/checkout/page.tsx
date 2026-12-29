@@ -187,6 +187,7 @@ export default function CheckoutPage() {
 
   const addressComplete =
     addr.name && addr.email && addr.cpf.length >= 14 &&
+    addr.phone.replace(/\D/g, "").length >= 10 &&
     addr.cep.replace(/\D/g, "").length === 8 &&
     addr.street && addr.number && addr.city && addr.state;
 
@@ -220,7 +221,7 @@ export default function CheckoutPage() {
                 onChange={(v) => set("email", v)} placeholder="fulana@email.com" />
               <Field label="CPF" value={addr.cpf}
                 onChange={(v) => set("cpf", maskCPF(v))} placeholder="000.000.000-00" />
-              <Field label="Telefone" value={addr.phone}
+              <Field label="WhatsApp com DDD" value={addr.phone}
                 onChange={(v) => set("phone", maskPhone(v))} placeholder="(11) 91234-5678" />
 
               {/* CEP com lookup */}

@@ -93,6 +93,9 @@ export default async function AdminPedidosPage() {
                     <td className="px-4 py-3">
                       <p className="text-[var(--ink)]">{o.customerName}</p>
                       <p className="text-xs text-[var(--ink-faint)]">{o.customerEmail}</p>
+                      {o.customerPhone && (
+                        <p className="text-xs text-[var(--ink-faint)]">{o.customerPhone}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-[var(--ink-soft)]">
                       {o.items.map((it) => (
