@@ -5,6 +5,7 @@
 //   npx tsx prisma/add-carnaval-2027.ts --aplicar --com-pendencias   cadastra todos (só no banco de desenvolvimento)
 //
 // "pendente" lista o que ainda é provisório. Resolveu com a Carnavei: corrija o valor e tire da lista.
+// "home: true" abre a home em tela cheia. A ordem fica em src/lib/vitrine.ts.
 // Publique as fotos (public/images) antes de cadastrar na loja no ar.
 import { config } from "dotenv";
 import { resolve } from "path";
@@ -28,7 +29,7 @@ const produtos = [
     tagline: "O sol sai junto com você.",
     blurb: "Chapéu cowboy preto com brilho, um sol dourado de rosto esculpido na frente e medalhões espelhados em volta da copa. Na borda, uma fileira de guizos dourados balança a cada passo.",
     details: "Chapéu cowboy preto com textura brilhante · sol dourado em relevo · medalhões com centro espelhado · faixa de estrelas com strass · galão dourado com guizos na borda",
-    heroPosition: "center 25%",
+    heroPosition: "50% 8%", home: true,
     foto: 2, thumb: 9, total: 9,
     price: 20000, stock: 7, size: "Único",
     weight: 400, width: 30, height: 35, length: 45,
@@ -41,8 +42,8 @@ const produtos = [
     tagline: "Cinco flores e o look está pronto.",
     blurb: "Cinco flores de bolinhas prateadas, ligadas uma na outra, com alças trançadas do mesmo jeito. Vai por cima do biquíni, do body ou da camiseta e resolve o look do bloco.",
     details: "Bolinhas em tom prata · 5 flores na faixa da frente · alças trançadas · corrente fina e fecho mosquetão nas costas · biquíni das fotos não incluso",
-    heroPosition: "center 40%",
-    foto: 2, thumb: 2, total: 10,
+    heroPosition: "50% 60%", home: true,
+    foto: 2, thumb: 2, total: 10, porUltimo: 1,
     price: 20000, stock: 12, size: "Único",
     weight: 300, width: 12, height: 2, length: 17,
     pendente: ["nome", "peso e medidas", "tamanho"],
@@ -54,8 +55,8 @@ const produtos = [
     tagline: "Chega antes de você.",
     blurb: "Armação transparente, lente escura e arabescos prateados nas laterais. Em cada canto, uma flor de pedras com centro perolado solta correntes que acompanham cada movimento.",
     details: "Armação transparente · lentes escuras · arabescos em tom prata · flores de pedras com centro perolado · correntes pendentes dos dois lados",
-    heroPosition: "center 35%",
-    foto: 1, thumb: 10, total: 11,
+    heroPosition: "45% 45%", home: true,
+    foto: 4, thumb: 10, total: 11, porUltimo: 1,
     price: 9000, stock: 11, size: "Único",
     weight: 300, width: 12, height: 2, length: 17,
     pendente: ["nome", "peso e medidas"],
@@ -67,7 +68,7 @@ const produtos = [
     tagline: "O mar pendurado na orelha.",
     blurb: "Earcuff prateado que contorna a orelha inteira. Dele descem correntes finas com conchas e discos furta-cor, como quem acabou de sair da água.",
     details: "Encaixe de orelha em tom prata · correntes finas com bolinhas · conchas · discos furta-cor",
-    heroPosition: "center 45%",
+    heroPosition: "80% 45%", home: true,
     foto: 2, thumb: 5, total: 10,
     price: 8000, stock: 4, size: "Único",
     weight: 300, width: 12, height: 2, length: 17,
@@ -80,7 +81,7 @@ const produtos = [
     tagline: "Impossível passar em silêncio.",
     blurb: "Gargantilha de quatro fios em tom prata, com bolinhas, corrente e esferas grandes. As franjas têm comprimentos diferentes e trazem dois pingentes de sino gravados. Quando você se mexe, a peça inteira se mexe.",
     details: "4 fios em tom prata · 11 franjas de comprimentos diferentes · 2 pingentes em forma de sino · fecho mosquetão na nuca",
-    heroPosition: "center 45%",
+    heroPosition: "center 45%", home: false,
     foto: 1, thumb: 1, total: 12,
     price: 10000, stock: 1, size: "Único",
     weight: 300, width: 12, height: 2, length: 17,
@@ -114,7 +115,9 @@ async function main() {
 
       const todas = fotos(p.slug, p.total);
       const capa = todas[p.foto - 1];
-      const imgs = [capa, ...todas.filter((f) => f !== capa)]; // capa abre a galeria
+      const fim = todas.filter((_, i) => i + 1 === p.porUltimo);
+      // a capa abre a galeria; "porUltimo" manda uma foto pro fim
+      const imgs = [capa, ...todas.filter((f) => f !== capa && !fim.includes(f)), ...fim];
       await prisma.$transaction(async (tx) => {
         const product = await tx.product.create({
           data: {
@@ -125,9 +128,9 @@ async function main() {
             tagline: p.tagline,
             blurb: p.blurb,
             details: p.details,
-            hero: capa,
+            hero: p.home ? `/images/${p.slug}-capa.jpg` : capa,
             heroPosition: p.heroPosition,
-            heroExclude: true,
+            heroExclude: !p.home,
             thumbnail: todas[p.thumb - 1],
             images: imgs,
             status: "ACTIVE",

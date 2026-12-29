@@ -154,6 +154,7 @@
   letter-spacing: -0.01em;
   color: #fff;
   margin: 0 0 10px;
+  white-space: nowrap; /* nome em uma linha só; no celular pode quebrar */
 }
 .cv-snap-tagline {
   font-size: 1rem;
@@ -857,7 +858,7 @@
     align-items: flex-start;
   }
 
-  .cv-snap-name { font-size: 2.2rem; }
+  .cv-snap-name { font-size: 2.2rem; white-space: normal; }
 
   /* CTA button — largura total para facilitar o toque */
   .cv-snap-content .cv-btn {

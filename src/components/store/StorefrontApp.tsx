@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BRL } from "@/lib/products";
 import type { Product } from "@/lib/products";
 import "./storefront.css";
+import { TELAS_DA_HOME } from "@/lib/vitrine";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -87,7 +88,7 @@ export function StorefrontApp({
   user?: { name?: string | null; image?: string | null } | null;
   installments?: Record<string, string | null>;
 }) {
-  const heroProducts = products.filter(p => !p.heroExclude);
+  const heroProducts = products.filter(p => !p.heroExclude).slice(0, TELAS_DA_HOME);
   const [activeIndex, setActiveIndex] = useState(0);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartLine[]>(
