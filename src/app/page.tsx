@@ -8,6 +8,14 @@ import { auth } from "@/auth";
 export const metadata: Metadata = {
   title: "Carnavei — Acessórios Artesanais",
   description: "Acessórios artesanais femininos feitos à mão. Cada peça é única.",
+  openGraph: {
+    title: "Carnavei",
+    description: "Acessórios artesanais femininos feitos à mão. Cada peça é única.",
+    siteName: "Carnavei",
+    locale: "pt_BR",
+    type: "website",
+    images: ["/images/compartilhar-home.jpg"],
+  },
 };
 
 export default async function Page() {
