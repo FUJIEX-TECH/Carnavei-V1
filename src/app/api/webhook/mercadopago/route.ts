@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomBytes, createHmac, timingSafeEqual } from "crypto";
 import { mpPayment } from "@/lib/mercadopago";
 import { db } from "@/lib/db";
+import { comTamanho } from "@/lib/utils";
 import { sendOrderConfirmationEmail, sendAdminOrderEmail, sendWelcomeEmail } from "@/lib/email";
 
 // Valida a assinatura HMAC do Mercado Pago (header x-signature).
@@ -86,8 +87,18 @@ export async function POST(req: Request) {
   const slugs = meta.cart.map((i) => i.slug);
   const products = await db.product.findMany({
     where: { slug: { in: slugs } },
-    include: { variants: true },
+    include: { variants: { include: { attributeValues: true } } },
   });
+
+  // Variante do tamanho escolhido. O preço continua vindo de variants[0], o
+  // mesmo que o checkout cobra: assim o pedido bate com o valor pago.
+  const varianteDoTamanho = (cartItem: { slug: string; size: string }) => {
+    const variants = products.find((p) => p.slug === cartItem.slug)?.variants;
+    return (
+      variants?.find((v) => v.attributeValues.some((a) => a.value === cartItem.size)) ??
+      variants?.[0]
+    );
+  };
 
   const subtotal = meta.cart.reduce((sum, cartItem) => {
     const variant = products.find((p) => p.slug === cartItem.slug)?.variants[0];
@@ -152,12 +163,13 @@ export async function POST(req: Request) {
       shippingService: meta.shipping.name,
       items: {
         create: meta.cart.flatMap((cartItem) => {
-          const variant = products.find((p) => p.slug === cartItem.slug)?.variants[0];
-          if (!variant) return [];
+          const cobrada = products.find((p) => p.slug === cartItem.slug)?.variants[0];
+          const variant = varianteDoTamanho(cartItem);
+          if (!cobrada || !variant) return [];
           return {
             variantId: variant.id,
             quantity: cartItem.qty,
-            unitPrice: variant.price,
+            unitPrice: cobrada.price,
           };
         }),
       },
@@ -188,7 +200,7 @@ export async function POST(req: Request) {
       items: meta.cart.map((ci) => {
         const p = products.find((p) => p.slug === ci.slug);
         return {
-          name: p?.name ?? ci.slug,
+          name: comTamanho(p?.name ?? ci.slug, ci.size),
           qty: ci.qty,
           unitPrice: p?.variants[0]?.price ?? 0,
         };
