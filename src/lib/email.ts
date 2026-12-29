@@ -75,14 +75,49 @@ export async function sendWelcomeEmail(to: string, name: string, setPasswordUrl:
 type OrderEmailData = {
   customerName: string;
   customerEmail: string;
+  customerPhone: string;
   items: { name: string; qty: number; unitPrice: number }[];
   subtotal: number;
+  discount: number;
   shippingPrice: number;
   total: number;
   shippingService: string;
   address: { street: string; number: string; complement?: string; district: string; city: string; state: string; cep: string };
   orderRef: string;
+  // Só quando há peça sob medida no pedido (ver src/lib/medidas.ts)
+  medidas?: { pecas: string[]; link: string | null } | null;
 };
+
+// Telefone digitado no checkout, com link pro WhatsApp da cliente.
+function linkTelefone(phone: string) {
+  const texto = phone.replace(/[^\d()+\-\s]/g, "").trim();
+  const digitos = texto.replace(/\D/g, "");
+  if (!digitos) return "não informado";
+  const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
+  return `<a href="https://wa.me/${numero}" style="color:${BRAND.terracotta};">${texto}</a>`;
+}
+
+function blocoMedidas(medidas: OrderEmailData["medidas"]) {
+  if (!medidas) return "";
+  return `
+    <div style="margin:0 0 24px;padding:20px;border:1px solid ${BRAND.terracotta};border-radius:12px;">
+      <p style="margin:0 0 8px;font-size:16px;font-weight:700;">Falta só passar suas medidas</p>
+      ${medidas.pecas.map((p) => `<p style="margin:0 0 4px;font-size:14px;font-weight:600;">${p}</p>`).join("")}
+      <p style="margin:8px 0 16px;color:${BRAND.inkSoft};font-size:14px;line-height:1.6;">
+        Sua peça é feita sob medida. Pra começar, a gente precisa do tamanho do seu sutiã,
+        da sua altura e do comprimento do busto. Se você já enviou, pode ignorar.
+      </p>
+      ${medidas.link ? `<p style="margin:0 0 12px;">${btn(medidas.link, "Passar minhas medidas")}</p>` : ""}
+      <p style="margin:0;color:${BRAND.inkSoft};font-size:13px;line-height:1.6;">
+        ${medidas.link ? "Se preferir esperar, a" : "A"} gente te chama no WhatsApp que você informou na compra.
+      </p>
+    </div>`;
+}
+
+const linhaDesconto = (discount: number) =>
+  discount > 0
+    ? `<tr><td style="padding:4px 0;font-size:14px;color:${BRAND.inkSoft};">Desconto</td><td style="padding:4px 0;font-size:14px;text-align:right;color:${BRAND.inkSoft};">- ${brl(discount)}</td></tr>`
+    : "";
 
 function itemsRows(items: OrderEmailData["items"]) {
   return items
@@ -101,10 +136,12 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
     <p style="margin:0 0 20px;color:${BRAND.inkSoft};font-size:15px;line-height:1.6;">
       Obrigada pela sua compra, ${data.customerName.split(" ")[0]}. Recebemos seu pagamento e já vamos preparar seu pedido <strong>#${data.orderRef}</strong>.
     </p>
+    ${blocoMedidas(data.medidas)}
     <table role="presentation" width="100%" style="border-top:1px solid ${BRAND.line};margin-bottom:8px;">
       ${itemsRows(data.items)}
     </table>
     <table role="presentation" width="100%" style="border-top:1px solid ${BRAND.line};padding-top:8px;">
+      ${linhaDesconto(data.discount)}
       <tr><td style="padding:4px 0;font-size:14px;color:${BRAND.inkSoft};">Frete (${data.shippingService})</td><td style="padding:4px 0;font-size:14px;text-align:right;color:${BRAND.inkSoft};">${brl(data.shippingPrice)}</td></tr>
       <tr><td style="padding:4px 0;font-size:16px;font-weight:700;">Total</td><td style="padding:4px 0;font-size:16px;font-weight:700;text-align:right;">${brl(data.total)}</td></tr>
     </table>
@@ -122,10 +159,12 @@ export async function sendAdminOrderEmail(data: OrderEmailData) {
   const html = shell(`
     <h1 style="margin:0 0 8px;font-size:20px;">Novo pedido #${data.orderRef}</h1>
     <p style="margin:0 0 16px;color:${BRAND.inkSoft};font-size:14px;">
-      ${data.customerName} · ${data.customerEmail}
+      ${data.customerName} · ${data.customerEmail}<br>
+      WhatsApp: ${linkTelefone(data.customerPhone)}
     </p>
     <table role="presentation" width="100%" style="border-top:1px solid ${BRAND.line};margin-bottom:8px;">
       ${itemsRows(data.items)}
+      ${linhaDesconto(data.discount)}
     </table>
     <p style="margin:8px 0 0;font-size:16px;font-weight:700;">Total: ${brl(data.total)} <span style="font-weight:400;color:${BRAND.inkSoft};font-size:13px;">(frete ${data.shippingService}: ${brl(data.shippingPrice)})</span></p>`);
   return resend.emails.send({ from: FROM, to: ADMIN_EMAIL, subject: `🛍️ Novo pedido #${data.orderRef} — ${brl(data.total)}`, html });

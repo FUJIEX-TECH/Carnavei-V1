@@ -3,6 +3,7 @@ import { randomBytes, createHmac, timingSafeEqual } from "crypto";
 import { mpPayment } from "@/lib/mercadopago";
 import { db } from "@/lib/db";
 import { comTamanho } from "@/lib/utils";
+import { getMedidas } from "@/lib/medidas";
 import { sendOrderConfirmationEmail, sendAdminOrderEmail, sendWelcomeEmail } from "@/lib/email";
 
 // Valida a assinatura HMAC do Mercado Pago (header x-signature).
@@ -194,9 +195,15 @@ export async function POST(req: Request) {
   // E-mails de confirmação (cliente + admin). Falha de envio não derruba o
   // webhook — o pedido já está pago e registrado.
   try {
+    // Sem o bloco de medidas o e-mail ainda serve: falha aqui não segura o envio.
+    const medidas = await getMedidas(meta.cart).catch((err) => {
+      console.error("[medidas-email]", err);
+      return null;
+    });
     const emailData = {
       customerName: meta.address.name,
       customerEmail: meta.address.email,
+      customerPhone: meta.address.phone ?? "",
       items: meta.cart.map((ci) => {
         const p = products.find((p) => p.slug === ci.slug);
         return {
@@ -206,8 +213,9 @@ export async function POST(req: Request) {
         };
       }),
       subtotal,
+      discount: discountCents,
       shippingPrice: shippingCents,
-      total: subtotal + shippingCents,
+      total: subtotal - discountCents + shippingCents,
       shippingService: meta.shipping.name,
       address: {
         street: meta.address.street,
@@ -219,6 +227,7 @@ export async function POST(req: Request) {
         cep: meta.address.cep,
       },
       orderRef: order.id.slice(-6).toUpperCase(),
+      medidas,
     };
     await Promise.all([
       sendOrderConfirmationEmail(emailData),
