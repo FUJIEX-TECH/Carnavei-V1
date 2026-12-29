@@ -79,12 +79,21 @@
 .cv-hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(20, 16, 24, .60) 0%,
-    rgba(20, 16, 24, .32) 36%,
-    rgba(20, 16, 24, 0)   60%
-  );
+  /* 1ª camada: canto inferior direito, protege nome, preço e parcelas.
+     2ª camada: lateral esquerda, protege logo e navegação. */
+  background:
+    radial-gradient(
+      ellipse 640px 560px at 100% 100%,
+      rgba(20, 16, 24, .82) 0%,
+      rgba(20, 16, 24, .68) 45%,
+      rgba(20, 16, 24, 0)   100%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(20, 16, 24, .60) 0%,
+      rgba(20, 16, 24, .32) 36%,
+      rgba(20, 16, 24, 0)   60%
+    );
 }
 
 /* ── Full-section hero link (bg area only, below content) ─── */
@@ -117,21 +126,17 @@
     opacity  0.55s var(--ease-out),
     transform 0.55s var(--ease-out);
 }
-.cv-snap-section.in-view .cv-snap-content > *:nth-child(1) {
-  opacity: 1; transform: none; transition-delay:  40ms;
+/* ATENÇÃO: a regra base abaixo garante que TODOS os itens do bloco fiquem visíveis
+   (o botão "Ver produto" é o 5º ou o 6º, conforme haja linha de parcelamento).
+   Os nth-child só controlam o delay do stagger. */
+.cv-snap-section.in-view .cv-snap-content > * {
+  opacity: 1; transform: none; transition-delay: 360ms;
 }
-.cv-snap-section.in-view .cv-snap-content > *:nth-child(2) {
-  opacity: 1; transform: none; transition-delay: 110ms;
-}
-.cv-snap-section.in-view .cv-snap-content > *:nth-child(3) {
-  opacity: 1; transform: none; transition-delay: 180ms;
-}
-.cv-snap-section.in-view .cv-snap-content > *:nth-child(4) {
-  opacity: 1; transform: none; transition-delay: 240ms;
-}
-.cv-snap-section.in-view .cv-snap-content > *:nth-child(5) {
-  opacity: 1; transform: none; transition-delay: 300ms;
-}
+.cv-snap-section.in-view .cv-snap-content > *:nth-child(1) { transition-delay: 40ms; }
+.cv-snap-section.in-view .cv-snap-content > *:nth-child(2) { transition-delay: 110ms; }
+.cv-snap-section.in-view .cv-snap-content > *:nth-child(3) { transition-delay: 180ms; }
+.cv-snap-section.in-view .cv-snap-content > *:nth-child(4) { transition-delay: 240ms; }
+.cv-snap-section.in-view .cv-snap-content > *:nth-child(5) { transition-delay: 300ms; }
 
 .cv-snap-eyebrow {
   font-size: 11px;
@@ -153,14 +158,14 @@
 .cv-snap-tagline {
   font-size: 1rem;
   line-height: 1.55;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.88);
   margin: 0 0 18px;
   max-width: 300px;
 }
 .cv-snap-price {
   font-size: 1.1rem;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.88);
+  color: #fff;
   letter-spacing: 0.02em;
   margin-bottom: 2px;
 }
@@ -172,10 +177,11 @@
 }
 .cv-snap-installment {
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(255, 255, 255, 0.88);
   letter-spacing: 0.01em;
-  margin-bottom: 22px;
 }
+/* Respiro no botão, não na parcela: a linha de parcelamento nem sempre existe */
+.cv-snap-content .cv-btn { margin-top: 22px; }
 
 /* ── Section counter (bottom-right) ───────────────────────── */
 .cv-snap-counter {
