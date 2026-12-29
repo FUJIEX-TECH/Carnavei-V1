@@ -37,6 +37,7 @@ export async function DELETE(req: Request) {
 
   // Sem slug ou com `all: true` → esvazia o carrinho inteiro (pós-pagamento)
   if (body.all || !body.slug) {
+    if (session.cart?.length) session.ultimoPedido = session.cart;
     session.cart = [];
   } else {
     session.cart = (session.cart ?? []).filter(

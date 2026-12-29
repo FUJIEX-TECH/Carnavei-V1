@@ -241,7 +241,7 @@ export function ProductPageClient({
         {sobMedida && (
           <p className="pdp-sob-medida">
             <strong>Feito sob medida pra você.</strong> Escolha o tamanho mais próximo. Depois
-            da compra, a gente te chama no WhatsApp pra acertar as medidas.
+            da compra, você passa suas medidas pelo WhatsApp.
           </p>
         )}
 
@@ -295,7 +295,7 @@ export function ProductPageClient({
         {sobMedida && (
           <p className="pdp-sob-medida-barra">
             <strong>Feito sob medida.</strong> Escolha o tamanho mais próximo. Depois da compra,
-            acertamos as medidas no WhatsApp.
+            você passa suas medidas pelo WhatsApp.
           </p>
         )}
         <button className="pdp-add-btn pdp-details-cta" onClick={handleAdd}>

@@ -11,12 +11,12 @@ const SECOES: { titulo: string; texto: string }[] = [
   {
     titulo: "Devolução em até 7 dias",
     texto:
-      "Você pode desistir da compra em até 7 dias corridos depois de receber o pedido. A peça precisa voltar sem uso, com o lacre e na embalagem. Devolvemos o valor pago, incluindo o frete, e o envio de volta é por nossa conta.",
+      "Você pode desistir da compra em até 7 dias corridos, contados do dia em que recebe o pedido. Esse prazo vale sempre, em qualquer época do ano. A peça precisa voltar sem uso e na embalagem. Devolvemos o valor pago, incluindo o frete, e o envio de volta é por nossa conta.",
   },
   {
     titulo: "Troca por outra peça",
     texto:
-      "Peça até 5 de fevereiro de 2027, com a peça sem uso, com o lacre e na embalagem. A troca depende do estoque.",
+      "Quer trocar por outra peça? Peça até 5 de fevereiro de 2027, com a peça sem uso e na embalagem. A troca depende do estoque. Essa data não muda o prazo de 7 dias pra desistir da compra.",
   },
   {
     titulo: "Defeito",

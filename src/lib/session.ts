@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import type { SessionOptions } from "iron-session";
 
 export type CartItem = { slug: string; size: string; qty: number };
-export type SessionData = { cart?: CartItem[] };
+// ultimoPedido: cópia da sacola ao concluir a compra, pra tela de sucesso sobreviver a um recarregar
+export type SessionData = { cart?: CartItem[]; ultimoPedido?: CartItem[] };
 
 export const sessionOptions: SessionOptions = {
   password: process.env.SESSION_SECRET!,
