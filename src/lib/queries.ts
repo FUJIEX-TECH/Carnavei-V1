@@ -1,5 +1,6 @@
 import { db } from "./db";
 import type { Product } from "./products";
+import { ordenarVitrine } from "@/lib/vitrine";
 
 const productInclude = {
   variants: {
@@ -70,7 +71,7 @@ export async function getProducts(): Promise<Product[]> {
     orderBy: { createdAt: "asc" },
     include: productInclude,
   });
-  return rows.map(toProduct);
+  return ordenarVitrine(rows.map(toProduct));
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {

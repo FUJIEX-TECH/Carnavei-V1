@@ -21,6 +21,7 @@ const cormorant = Cormorant({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://carnavei.com.br"),
   title: "Carnavei — Acessórios Artesanais",
   description:
     "Acessórios artesanais femininos feitos à mão. Bolsas, chokers, broches e muito mais.",
