@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { X, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { BRL } from "@/lib/products";
+import { DadosEmpresa } from "@/components/store/DadosEmpresa";
 import type { Product } from "@/lib/products";
 import "./storefront.css";
 import { TELAS_DA_HOME } from "@/lib/vitrine";
@@ -244,6 +245,7 @@ export function StorefrontApp({
                 </Link>
               ))}
             </div>
+            <DadosEmpresa />
           </div>
         </section>
 

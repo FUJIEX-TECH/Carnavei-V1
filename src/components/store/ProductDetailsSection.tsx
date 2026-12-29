@@ -2,6 +2,7 @@
 
 import { forwardRef } from "react";
 import type { Product } from "@/lib/products";
+import { DadosEmpresa } from "@/components/store/DadosEmpresa";
 
 const SHIPPING_ITEMS = [
   "Entrega em todo o Brasil",
@@ -46,6 +47,8 @@ export const ProductDetailsSection = forwardRef<HTMLElement, { product: Product 
             </ul>
           </div>
         </div>
+
+        <DadosEmpresa />
       </section>
     );
   }

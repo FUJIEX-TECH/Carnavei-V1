@@ -205,3 +205,22 @@
   opacity: 0.85;
 }
 } /* end @media (pointer: fine) */
+
+/* Dados da empresa e páginas de texto */
+.cv-empresa {
+  margin: 56px auto 0;
+  padding: 24px 16px 28px;
+  border-top: 1px solid rgba(43, 37, 48, 0.14);
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #6b616c;
+}
+.cv-empresa nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-bottom: 10px; }
+.cv-empresa a { color: #2b2530; text-decoration: underline; text-underline-offset: 3px; }
+.cv-texto { max-width: 720px; margin: 0 auto; padding: 64px 24px 24px; width: 100%; color: #3d3340; font-size: 15px; line-height: 1.75; }
+.cv-texto-voltar { display: inline-block; margin-bottom: 40px; font-size: 14px; color: #d46429; }
+.cv-texto h1 { font-family: var(--font-heading, serif); font-size: clamp(28px, 5vw, 42px); font-weight: 600; font-style: italic; line-height: 1.2; margin-bottom: 36px; color: #2b2530; }
+.cv-texto h2 { font-family: var(--font-heading, serif); font-size: 20px; font-weight: 600; margin-bottom: 8px; color: #2b2530; }
+.cv-texto section { margin-bottom: 30px; }
+.cv-texto section a { color: #d46429; text-decoration: underline; }

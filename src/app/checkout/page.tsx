@@ -1,5 +1,6 @@
 "use client";
 
+import { DadosEmpresa } from "@/components/store/DadosEmpresa";
 import { type ReactNode, useEffect, useState } from "react";
 
 declare global {
@@ -344,6 +345,7 @@ export default function CheckoutPage() {
         {/* Coluna direita — resumo */}
         <OrderSummary cart={cart} shipping={selectedShipping} onPromoChange={setPromoCode} onTotalChange={setOrderTotal} />
       </main>
+      <DadosEmpresa />
     </div>
   );
 }

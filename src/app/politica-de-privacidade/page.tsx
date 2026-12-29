@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DadosEmpresa } from "@/components/store/DadosEmpresa";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade — Carnavei",
@@ -182,6 +183,7 @@ export default function PoliticaDePrivacidade() {
             contato@carnavei.com.br
           </a>
         </div>
+        <DadosEmpresa />
       </div>
     </main>
   );
