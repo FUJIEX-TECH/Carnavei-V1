@@ -86,6 +86,8 @@ type OrderEmailData = {
   orderRef: string;
   // Só quando há peça sob medida no pedido (ver src/lib/medidas.ts)
   medidas?: { pecas: string[]; link: string | null } | null;
+  // Só no aviso da loja: peças do SALE pagas depois de esgotar
+  semEstoque?: string[];
 };
 
 // Telefone digitado no checkout, com link pro WhatsApp da cliente.
@@ -158,6 +160,7 @@ export async function sendAdminOrderEmail(data: OrderEmailData) {
   if (!ADMIN_EMAIL) return; // sem admin configurado, não envia
   const html = shell(`
     <h1 style="margin:0 0 8px;font-size:20px;">Novo pedido #${data.orderRef}</h1>
+    ${data.semEstoque?.length ? `<p style="margin:0 0 16px;padding:16px;border:1px solid ${BRAND.terracotta};border-radius:12px;font-size:14px;line-height:1.6;"><strong>Atenção: vendida além do estoque.</strong> ${data.semEstoque.join(", ")}. Confira se você ainda tem a peça antes de postar. Se não tiver, fale com a cliente e devolva o valor.</p>` : ""}
     <p style="margin:0 0 16px;color:${BRAND.inkSoft};font-size:14px;">
       ${data.customerName} · ${data.customerEmail}<br>
       WhatsApp: ${linkTelefone(data.customerPhone)}

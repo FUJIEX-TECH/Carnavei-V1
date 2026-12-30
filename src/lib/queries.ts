@@ -1,8 +1,7 @@
 import { db } from "./db";
 import type { Product } from "./products";
 import { ordenarVitrine } from "@/lib/vitrine";
-import { precoOriginal } from "@/lib/sale";
-import type { CartItem } from "@/lib/session";
+import { estoqueLimitado, precoOriginal } from "@/lib/sale";
 
 const productInclude = {
   variants: {
@@ -69,6 +68,15 @@ function toProduct(p: NonNullable<DbProduct>): Product {
     details: p.details ?? "",
     sizes,
     soldOutSizes,
+    estoque: estoqueLimitado(p.slug)
+      ? Object.fromEntries(
+          p.variants.flatMap((v) =>
+            v.attributeValues
+              .filter((av) => av.attribute.name === "Tamanho")
+              .map((av) => [av.value, v.stock])
+          )
+        )
+      : undefined,
   };
 }
 
@@ -79,16 +87,6 @@ export async function getProducts(): Promise<Product[]> {
     include: productInclude,
   });
   return ordenarVitrine(rows.map(toProduct));
-}
-
-// Tira da sacola a peça que saiu da loja depois de ter sido adicionada
-export async function soAtivos(cart: CartItem[]): Promise<CartItem[]> {
-  if (!cart.length) return cart;
-  const ativos = await db.product.findMany({
-    where: { slug: { in: cart.map((i) => i.slug) }, status: "ACTIVE" },
-    select: { slug: true },
-  });
-  return cart.filter((i) => ativos.some((p) => p.slug === i.slug));
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {

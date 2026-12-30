@@ -145,6 +145,7 @@
   letter-spacing: 0.02em;
 }
 .pdp-add-btn:hover { background: #A6471A; }
+.pdp-add-btn:disabled { background: #C0B8B0; }
 
 .pdp-added {
   font-size: 11px;

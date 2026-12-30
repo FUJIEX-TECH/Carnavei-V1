@@ -120,8 +120,8 @@ export default function CheckoutPage() {
     }
   }
 
-  async function calculateShipping() {
-    if (cart.length === 0) return;
+  async function calculateShipping(itens: CartItem[] = cart) {
+    if (itens.length === 0) return;
     const digits = addr.cep.replace(/\D/g, "");
     if (digits.length !== 8) return;
     setShippingLoading(true);
@@ -133,7 +133,7 @@ export default function CheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           cep: digits,
-          items: cart.map((i) => ({ slug: i.slug, qty: i.qty })),
+          items: itens.map((i) => ({ slug: i.slug, qty: i.qty })),
         }),
       });
       const data = await res.json();
@@ -178,7 +178,18 @@ export default function CheckoutPage() {
       } else {
         // Ex.: frete mudou ou ficou indisponível na re-cotação do servidor
         alert(data.error ?? "Não foi possível iniciar o pagamento. Tente novamente.");
-        if (res.status === 409) calculateShipping();
+        if (res.status === 409) {
+          // A sacola pode ter mudado no servidor: recarrega antes do frete
+          const atual: CartItem[] = await fetch("/api/cart").then((r) => r.json());
+          if (JSON.stringify(atual) !== JSON.stringify(cart)) {
+            setCart(atual);
+            setPromoCode(null);
+          }
+          setShippingOptions([]);
+          setSelectedShipping(null);
+          setStep("shipping");
+          calculateShipping(atual);
+        }
         setSubmitting(false);
       }
     } catch {
@@ -317,7 +328,7 @@ export default function CheckoutPage() {
             )}
 
             {!shippingLoading && shippingOptions.length === 0 && step === "shipping" && (
-              <p className="text-sm text-[var(--ink-soft)] py-2">Não foi possível calcular o frete para esse CEP.</p>
+              <p className="text-sm text-[var(--ink-soft)] py-2">{cart.length === 0 ? "Sua sacola está vazia." : "Não foi possível calcular o frete para esse CEP."}</p>
             )}
           </Section>
 
@@ -343,7 +354,7 @@ export default function CheckoutPage() {
         </div>
 
         {/* Coluna direita — resumo */}
-        <OrderSummary cart={cart} shipping={selectedShipping} onPromoChange={setPromoCode} onTotalChange={setOrderTotal} />
+        <OrderSummary key={JSON.stringify(cart)} cart={cart} shipping={selectedShipping} onPromoChange={setPromoCode} onTotalChange={setOrderTotal} />
       </main>
       <DadosEmpresa />
     </div>

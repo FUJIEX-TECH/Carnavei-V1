@@ -21,8 +21,16 @@ export function ProductPageClient({
 }) {
   const sobMedida = product.details.startsWith("Feito sob medida");
   const prazo = prazoProducao(product.category, sobMedida);
-  const [size, setSize] = useState(product.sizes.includes("M") ? "M" : product.sizes[0] ?? "");
-  const [qty, setQty] = useState(1);
+  // Estoque só vem preenchido no SALE; nas outras peças não há limite
+  const unidades = (s: string) => product.estoque?.[s] ?? Infinity;
+  const comEstoque = product.sizes.filter((s) => unidades(s) > 0);
+  const [size, setSize] = useState(
+    comEstoque.includes("M") ? "M" : comEstoque[0] ?? product.sizes[0] ?? ""
+  );
+  const [qtyEscolhida, setQty] = useState(1);
+  const esgotado = unidades(size) <= 0;
+  const quantidades = [1, 2, 3, 4, 5].filter((n) => n === 1 || n <= unidades(size));
+  const qty = Math.min(qtyEscolhida, quantidades.length);
   const [added, setAdded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartReload, setCartReload] = useState(0);
@@ -197,7 +205,7 @@ export function ProductPageClient({
 
         <p className="pdp-label">Quantidade</p>
         <div className="pdp-sizes">
-          {[1, 2, 3, 4, 5].map((n) => (
+          {quantidades.map((n) => (
             <button
               key={n}
               className={`pdp-size-btn${n === qty ? " active" : ""}`}
@@ -233,7 +241,7 @@ export function ProductPageClient({
               value={qty}
               onChange={(e) => setQty(Number(e.target.value))}
             >
-              {[1, 2, 3, 4, 5].map((n) => (
+              {quantidades.map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
             </select>
@@ -247,8 +255,8 @@ export function ProductPageClient({
           </p>
         )}
 
-        <button className="pdp-add-btn" onClick={handleAdd}>
-          Adicionar à sacola
+        <button className="pdp-add-btn" onClick={handleAdd} disabled={esgotado}>
+          {esgotado ? "Esgotado" : "Adicionar à sacola"}
         </button>
 
         {added && (
@@ -301,8 +309,8 @@ export function ProductPageClient({
             você passa suas medidas pelo WhatsApp.
           </p>
         )}
-        <button className="pdp-add-btn pdp-details-cta" onClick={handleAdd}>
-          Adicionar à sacola
+        <button className="pdp-add-btn pdp-details-cta" onClick={handleAdd} disabled={esgotado}>
+          {esgotado ? "Esgotado" : "Adicionar à sacola"}
         </button>
         {added && (
           <div className="pdp-added pdp-details-added">

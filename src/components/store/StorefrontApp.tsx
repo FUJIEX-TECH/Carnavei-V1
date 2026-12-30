@@ -143,7 +143,9 @@ export function StorefrontApp({
   // Cart helpers — otimistas: atualiza UI imediatamente, persiste em background
   const cycleQty = (i: number) => {
     setCart((prev) => {
-      const next = prev.map((l, j) => j === i ? { ...l, qty: (l.qty % 5) + 1 } : l);
+      const { id, size } = prev[i];
+      const max = Math.min(5, products.find((p) => p.id === id)?.estoque?.[size] ?? 5);
+      const next = prev.map((l, j) => j === i ? { ...l, qty: l.qty >= max ? 1 : l.qty + 1 } : l);
       const line = next[i];
       fetch("/api/cart", {
         method: "PATCH",
@@ -248,7 +250,7 @@ export function StorefrontApp({
                   <div className="cv-card-meta">
                     <p className="cv-card-eyebrow">{p.eyebrow}</p>
                     <p className="cv-card-name">{p.name}</p>
-                    <p className="cv-card-price">{p.originalPrice && <s>{BRL(p.originalPrice)}</s>} {BRL(p.price)}</p>
+                    <p className="cv-card-price">{p.originalPrice && <s>{BRL(p.originalPrice)}</s>} {BRL(p.price)}{p.estoque && Object.values(p.estoque).every((n) => n <= 0) && " ·\u00a0Esgotado"}</p>
                   </div>
                 </Link>
               ))}

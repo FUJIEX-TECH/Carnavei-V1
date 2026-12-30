@@ -4,6 +4,8 @@ import { mpPayment } from "@/lib/mercadopago";
 import { db } from "@/lib/db";
 import { comTamanho } from "@/lib/utils";
 import { getMedidas } from "@/lib/medidas";
+import { varianteDoTamanho } from "@/lib/estoque";
+import { estoqueLimitado } from "@/lib/sale";
 import { sendOrderConfirmationEmail, sendAdminOrderEmail, sendWelcomeEmail } from "@/lib/email";
 
 // Valida a assinatura HMAC do Mercado Pago (header x-signature).
@@ -67,7 +69,7 @@ export async function POST(req: Request) {
   }
 
   const meta = payment.metadata as {
-    cart: Array<{ slug: string; size: string; qty: number }>;
+    cart: Array<{ slug: string; size: string; qty: number; price?: number }>;
     address: {
       name: string; email: string; cpf: string; phone: string;
       cep: string; street: string; number: string; complement?: string;
@@ -91,20 +93,21 @@ export async function POST(req: Request) {
     include: { variants: { include: { attributeValues: true } } },
   });
 
-  // Variante do tamanho escolhido. O preço continua vindo de variants[0], o
-  // mesmo que o checkout cobra: assim o pedido bate com o valor pago.
-  const varianteDoTamanho = (cartItem: { slug: string; size: string }) => {
-    const variants = products.find((p) => p.slug === cartItem.slug)?.variants;
-    return (
-      variants?.find((v) => v.attributeValues.some((a) => a.value === cartItem.size)) ??
-      variants?.[0]
-    );
-  };
+  // Preço que o checkout cobrou, gravado no pagamento. Pagamento aberto antes de
+  // o preço ir junto usa o de variants[0], o mesmo que o checkout lê.
+  const precoCobrado = (cartItem: { slug: string; price?: number }) =>
+    cartItem.price ??
+    products.find((p) => p.slug === cartItem.slug)?.variants[0]?.price ??
+    0;
 
-  const subtotal = meta.cart.reduce((sum, cartItem) => {
-    const variant = products.find((p) => p.slug === cartItem.slug)?.variants[0];
-    return sum + (variant?.price ?? 0) * cartItem.qty;
-  }, 0);
+  // Variante do tamanho escolhido
+  const varianteEscolhida = (cartItem: { slug: string; size: string }) =>
+    varianteDoTamanho(products.find((p) => p.slug === cartItem.slug)?.variants, cartItem.size);
+
+  const subtotal = meta.cart.reduce(
+    (sum, cartItem) => sum + precoCobrado(cartItem) * cartItem.qty,
+    0
+  );
 
   const shippingCents = Math.round(meta.shipping.price * 100);
 
@@ -134,9 +137,14 @@ export async function POST(req: Request) {
     welcomeUrl = `${process.env.NEXT_PUBLIC_APP_URL}/redefinir-senha?token=${token}`;
   }
 
+  // Peças do SALE pagas sem unidade sobrando (duas clientes pagando ao mesmo tempo)
+  const semEstoque: string[] = [];
+
   let order;
   try {
-    order = await db.order.create({
+    // Pedido e baixa juntos: notificação repetida não desconta duas vezes.
+    order = await db.$transaction(async (tx) => {
+    const criado = await tx.order.create({
     data: {
       status: "PAID",
       userId,
@@ -164,17 +172,31 @@ export async function POST(req: Request) {
       shippingService: meta.shipping.name,
       items: {
         create: meta.cart.flatMap((cartItem) => {
-          const cobrada = products.find((p) => p.slug === cartItem.slug)?.variants[0];
-          const variant = varianteDoTamanho(cartItem);
-          if (!cobrada || !variant) return [];
+          const variant = varianteEscolhida(cartItem);
+          if (!variant) return [];
           return {
             variantId: variant.id,
             quantity: cartItem.qty,
-            unitPrice: cobrada.price,
+            unitPrice: precoCobrado(cartItem),
           };
         }),
       },
     },
+    });
+    for (const cartItem of meta.cart) {
+      const variant = varianteEscolhida(cartItem);
+      if (!variant || !estoqueLimitado(cartItem.slug)) continue;
+      const baixa = await tx.productVariant.updateMany({
+        where: { id: variant.id, stock: { gte: cartItem.qty } },
+        data: { stock: { decrement: cartItem.qty } },
+      });
+      if (baixa.count === 0) {
+        await tx.productVariant.updateMany({ where: { id: variant.id }, data: { stock: 0 } });
+        const nome = products.find((p) => p.slug === cartItem.slug)?.name ?? cartItem.slug;
+        semEstoque.push(comTamanho(nome, cartItem.size));
+      }
+    }
+    return criado;
     });
   } catch (err) {
     // P2002 = violação do unique em mercadoPagoPaymentId: outra notificação
@@ -184,6 +206,8 @@ export async function POST(req: Request) {
     }
     throw err;
   }
+
+  if (semEstoque.length) console.error("[estoque] pago sem unidade disponível", order.id, semEstoque);
 
   // Conta o uso do cupom (só após o pedido ser criado com sucesso)
   if (promoCodeUsed) {
@@ -209,7 +233,7 @@ export async function POST(req: Request) {
         return {
           name: comTamanho(p?.name ?? ci.slug, ci.size),
           qty: ci.qty,
-          unitPrice: p?.variants[0]?.price ?? 0,
+          unitPrice: precoCobrado(ci),
         };
       }),
       subtotal,
@@ -228,6 +252,7 @@ export async function POST(req: Request) {
       },
       orderRef: order.id.slice(-6).toUpperCase(),
       medidas,
+      semEstoque,
     };
     await Promise.all([
       sendOrderConfirmationEmail(emailData),
