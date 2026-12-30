@@ -11,7 +11,20 @@ neonConfig.webSocketConstructor = ws;
 
 // Slugs a retirar da vitrine (status -> DRAFT). Não deleta o produto nem
 // seus pedidos — só some da loja.
-const slugsToRemove = ["choker-branca"];
+// Itens da Copa: saída pedida pela Manon em 30/12/2026. Na loja no ar, só rodar
+// depois de cadastrar os do Carnaval, senão a loja fica vazia.
+const slugsToRemove = [
+  "choker-branca",
+  "bolsa-canarinho",
+  "charm-chain",
+  "choker-bandeira",
+  "lenco-fauna-br",
+  "colar-selecao",
+  "broche-bandeira",
+  "lenco-br-summer",
+  "lenco-made-in-br",
+  "lenco-brasilidades",
+];
 
 async function main() {
   const url = process.env.DATABASE_URL;

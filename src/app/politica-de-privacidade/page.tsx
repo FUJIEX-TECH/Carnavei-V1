@@ -59,7 +59,7 @@ export default function PoliticaDePrivacidade() {
             A <strong>Carnavei</strong> é uma marca de acessórios artesanais femininos. Nosso site
             é <a href="https://carnavei.com.br" style={linkStyle}>carnavei.com.br</a>. Para
             dúvidas sobre privacidade, entre em contato pelo e-mail{" "}
-            <a href="mailto:contato@carnavei.com.br" style={linkStyle}>contato@carnavei.com.br</a>.
+            <a href="mailto:carnavei.brand@gmail.com" style={linkStyle}>carnavei.brand@gmail.com</a>.
           </p>
         </Section>
 
@@ -147,8 +147,8 @@ export default function PoliticaDePrivacidade() {
           </ul>
           <p style={{ marginTop: 12 }}>
             Para exercer esses direitos, entre em contato:{" "}
-            <a href="mailto:contato@carnavei.com.br" style={linkStyle}>
-              contato@carnavei.com.br
+            <a href="mailto:carnavei.brand@gmail.com" style={linkStyle}>
+              carnavei.brand@gmail.com
             </a>
           </p>
         </Section>
@@ -179,8 +179,8 @@ export default function PoliticaDePrivacidade() {
           }}
         >
           Dúvidas?{" "}
-          <a href="mailto:contato@carnavei.com.br" style={linkStyle}>
-            contato@carnavei.com.br
+          <a href="mailto:carnavei.brand@gmail.com" style={linkStyle}>
+            carnavei.brand@gmail.com
           </a>
         </div>
         <DadosEmpresa />

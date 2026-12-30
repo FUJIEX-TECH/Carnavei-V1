@@ -5,7 +5,7 @@ export const EMPRESA = {
   nome: "40.676.945 Manon Butti Joaquim",
   cnpj: "40.676.945/0001-42",
   endereco: "Rua Orestes Pucci, 20, Sala A, Centro, Itapira/SP, 13970\u2011225",
-  email: "contato@carnavei.com.br",
+  email: "carnavei.brand@gmail.com",
 };
 
 export function DadosEmpresa() {

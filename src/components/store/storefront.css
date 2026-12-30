@@ -269,6 +269,22 @@
   color: var(--terracotta-500);
 }
 
+/* Abas Todos / SALE */
+.cv-grid-abas { display: flex; gap: 8px; margin-top: 16px; }
+.cv-grid-abas button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--ink-faint);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cv-grid-abas button.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.cv-card-price s, .cv-snap-price s { font-weight: 400; opacity: .7; }
+
 /* 2×2 product grid */
 .cv-product-grid {
   display: grid;

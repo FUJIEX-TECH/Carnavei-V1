@@ -1,6 +1,8 @@
 import { db } from "./db";
 import type { Product } from "./products";
 import { ordenarVitrine } from "@/lib/vitrine";
+import { precoOriginal } from "@/lib/sale";
+import type { CartItem } from "@/lib/session";
 
 const productInclude = {
   variants: {
@@ -55,6 +57,7 @@ function toProduct(p: NonNullable<DbProduct>): Product {
     name: p.name,
     category: p.category,
     price: price / 100,
+    originalPrice: precoOriginal(p.slug, price / 100),
     eyebrow: p.eyebrow ?? "",
     tagline: p.tagline ?? "",
     hero: p.hero ?? p.images[0] ?? "",
@@ -78,9 +81,19 @@ export async function getProducts(): Promise<Product[]> {
   return ordenarVitrine(rows.map(toProduct));
 }
 
+// Tira da sacola a peça que saiu da loja depois de ter sido adicionada
+export async function soAtivos(cart: CartItem[]): Promise<CartItem[]> {
+  if (!cart.length) return cart;
+  const ativos = await db.product.findMany({
+    where: { slug: { in: cart.map((i) => i.slug) }, status: "ACTIVE" },
+    select: { slug: true },
+  });
+  return cart.filter((i) => ativos.some((p) => p.slug === i.slug));
+}
+
 export async function getProductBySlug(slug: string): Promise<Product | null> {
-  const row = await db.product.findUnique({
-    where: { slug },
+  const row = await db.product.findFirst({
+    where: { slug, status: "ACTIVE" },
     include: productInclude,
   });
   if (!row) return null;

@@ -92,6 +92,8 @@ export function StorefrontApp({
   const heroProducts = products.filter(p => !p.heroExclude).slice(0, TELAS_DA_HOME);
   const [activeIndex, setActiveIndex] = useState(0);
   const [cartOpen, setCartOpen] = useState(false);
+  const [soSale, setSoSale] = useState(false);
+  const temSale = products.some((p) => p.originalPrice);
   const [cart, setCart] = useState<CartLine[]>(
     initialCart.map((i) => ({ id: i.slug, size: i.size, qty: i.qty }))
   );
@@ -194,7 +196,7 @@ export function StorefrontApp({
               <p className="cv-snap-eyebrow">{p.eyebrow}</p>
               <h2 className="cv-snap-name">{p.name}</h2>
               <p className="cv-snap-tagline">{p.tagline}</p>
-              <p className="cv-snap-price">{BRL(p.price)} <span className="cv-snap-pix">no Pix</span></p>
+              <p className="cv-snap-price">{p.originalPrice && <s>{BRL(p.originalPrice)}</s>} {BRL(p.price)} <span className="cv-snap-pix">no Pix</span></p>
               {installments[p.id] && (
                 <p className="cv-snap-installment">{installments[p.id]}</p>
               )}
@@ -223,11 +225,17 @@ export function StorefrontApp({
         >
           <div className="cv-grid-inner">
             <div className="cv-grid-header">
-              <p className="cv-grid-eyebrow">Coleção completa</p>
-              <h2 className="cv-grid-title">Todos os produtos</h2>
+              <p className="cv-grid-eyebrow">{soSale ? "Com desconto" : "Coleção completa"}</p>
+              <h2 className="cv-grid-title">{soSale ? "SALE" : "Todos os produtos"}</h2>
+              {temSale && (
+                <div className="cv-grid-abas">
+                  <button className={soSale ? "" : "active"} aria-pressed={!soSale} onClick={() => setSoSale(false)}>Todos</button>
+                  <button className={soSale ? "active" : ""} aria-pressed={soSale} onClick={() => setSoSale(true)}>SALE</button>
+                </div>
+              )}
             </div>
             <div className="cv-product-grid">
-              {products.map((p) => (
+              {(soSale ? products.filter((p) => p.originalPrice) : products).map((p) => (
                 <Link
                   key={p.id}
                   href={`/produto/${p.id}`}
@@ -240,7 +248,7 @@ export function StorefrontApp({
                   <div className="cv-card-meta">
                     <p className="cv-card-eyebrow">{p.eyebrow}</p>
                     <p className="cv-card-name">{p.name}</p>
-                    <p className="cv-card-price">{BRL(p.price)}</p>
+                    <p className="cv-card-price">{p.originalPrice && <s>{BRL(p.originalPrice)}</s>} {BRL(p.price)}</p>
                   </div>
                 </Link>
               ))}
@@ -309,11 +317,19 @@ export function StorefrontApp({
           </button>
         ))}
         <button
-          className={`cv-nav-all${activeIndex === heroProducts.length ? " active" : ""}`}
-          onClick={() => scrollToSection(heroProducts.length)}
+          className={`cv-nav-all${gridSection && !soSale ? " active" : ""}`}
+          onClick={() => { setSoSale(false); scrollToSection(heroProducts.length); }}
         >
           Todos os produtos
         </button>
+        {temSale && (
+          <button
+            className={gridSection && soSale ? "active" : ""}
+            onClick={() => { setSoSale(true); scrollToSection(heroProducts.length); }}
+          >
+            SALE
+          </button>
+        )}
       </nav>
 
       {/* ── Overlays ── */}

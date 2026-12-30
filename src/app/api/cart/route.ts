@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import type { CartItem } from "@/lib/session";
+import { soAtivos } from "@/lib/queries";
 
 export async function GET() {
   const session = await getSession();
-  return NextResponse.json(session.cart ?? []);
+  const cart = session.cart ?? [];
+  const ativos = await soAtivos(cart);
+  if (ativos.length !== cart.length) {
+    session.cart = ativos;
+    await session.save();
+  }
+  return NextResponse.json(ativos);
 }
 
 export async function POST(req: Request) {

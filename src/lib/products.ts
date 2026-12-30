@@ -3,6 +3,7 @@ export type Product = {
   name: string;
   category: string;
   price: number;
+  originalPrice?: number; // só em peça do SALE
   eyebrow: string;
   tagline: string;
   hero: string;

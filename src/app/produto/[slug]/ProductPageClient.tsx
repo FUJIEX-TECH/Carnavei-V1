@@ -7,6 +7,7 @@ import { BRL, maxInstallments } from "@/lib/products";
 import type { Product } from "@/lib/products";
 import { ProductDetailsSection } from "@/components/store/ProductDetailsSection";
 import { CartDrawer } from "@/components/store/CartDrawer";
+import { prazoProducao } from "@/lib/prazos";
 import "../produto.css";
 
 export function ProductPageClient({
@@ -19,6 +20,7 @@ export function ProductPageClient({
   installment?: string | null;
 }) {
   const sobMedida = product.details.startsWith("Feito sob medida");
+  const prazo = prazoProducao(product.category, sobMedida);
   const [size, setSize] = useState(product.sizes.includes("M") ? "M" : product.sizes[0] ?? "");
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -172,7 +174,7 @@ export function ProductPageClient({
           </button>
         </div>
         <h1 className="pdp-name">{product.name}</h1>
-        <p className="pdp-price">{BRL(product.price)} <span className="pdp-price-pix">no Pix</span></p>
+        <p className="pdp-price">{product.originalPrice && <s>{BRL(product.originalPrice)}</s>} {BRL(product.price)} <span className="pdp-price-pix">no Pix</span></p>
         <p className="pdp-installment">
           {installment ?? `ou até ${maxInstallments(product.price)}× no cartão`}
         </p>
@@ -256,6 +258,7 @@ export function ProductPageClient({
         )}
 
         <p className="pdp-shipping">
+          {prazo && <>{prazo}<br /></>}
           Entrega em todo o Brasil
         </p>
       </aside>
