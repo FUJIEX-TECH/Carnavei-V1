@@ -58,8 +58,8 @@ const produtos = [
     heroPosition: "45% 45%", home: true,
     foto: 4, thumb: 10, total: 11, porUltimo: 1,
     price: 9000, stock: 11, sizes: ["Único"],
-    weight: 300, width: 25, height: 5, length: 30,
-    pendente: ["peso"],
+    weight: 150, width: 25, height: 5, length: 30,
+    pendente: [],
   },
   {
     slug: "earcuff-iara",
@@ -71,8 +71,8 @@ const produtos = [
     heroPosition: "80% 45%", home: true,
     foto: 2, thumb: 5, total: 10,
     price: 8000, stock: 4, sizes: ["Único"],
-    weight: 300, width: 15, height: 5, length: 20,
-    pendente: ["peso"],
+    weight: 150, width: 15, height: 5, length: 20,
+    pendente: [],
   },
   {
     slug: "choker-euforia",
@@ -85,8 +85,8 @@ const produtos = [
     foto: 1, thumb: 1, total: 12,
     price: 9000, stock: 10, // montada na hora: 10 é só pra não aparecer esgotada
     sizes: ["Único"],
-    weight: 300, width: 15, height: 5, length: 20,
-    pendente: ["peso"],
+    weight: 150, width: 15, height: 5, length: 20,
+    pendente: [],
   },
 ];
 
