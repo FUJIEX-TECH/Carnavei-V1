@@ -73,8 +73,8 @@ function conferirRegistro(arquivo: string, codigo: string): Registro {
   if (situacao === "desfeita") recusar("esta retirada já foi desfeita");
   if (situacao !== "confirmada") {
     recusar(`a retirada não foi confirmada (${itens.map((i) => i.slug).join(", ")}). Pra conferir, rode npx tsx prisma/remove-product.ts `
-      + 'sem opções. Se esses itens estão ACTIVE, ela não gravou e não há o que desfazer. Se estão DRAFT, ela gravou: '
-      + 'troque "pendente" por "confirmada" no arquivo e rode o desfazer de novo');
+      + 'sem opções. Se esses itens estão ACTIVE agora, não há o que desfazer. Se estão DRAFT, confira antes que nada mais '
+      + 'mexeu neles desde essa data; só então troque "pendente" por "confirmada" no arquivo e rode o desfazer de novo');
   }
   const maisNova = (existsSync(PASTA) ? readdirSync(PASTA) : [])
     .filter((nome) => nome.endsWith(".json"))
