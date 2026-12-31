@@ -41,11 +41,12 @@ type Peca = {
 
 const UNICO = ["Único"];
 const TAMANHOS_SOB_MEDIDA = ["PP", "P", "M", "G", "GG"]; // iguais aos do Top Flor de Prata
-// Caixas de brinco, headpiece, tops e saia, e todos os pesos: informados pela Manon em 12/2026
+// Caixas de bucket, brinco, headpiece, tops e saia, e todos os pesos: informados pela Manon em 12/2026
 const CAIXA_PEQUENA = { width: 15, height: 5, length: 20 };
 const CAIXA_CHATA = { width: 25, height: 5, length: 30 };
 const CAIXA_ROUPA = { width: 15, height: 8, length: 26 };
 
+// Brincos novos a R$ 40: preço da Manon em 31/12/2026
 const produtos: Peca[] = [
   {
     slug: "bucket-confete",
@@ -55,8 +56,8 @@ const produtos: Peca[] = [
     blurb: "Bucket vermelho com a aba coberta de pérolas e bolinhas coloridas. Na borda, pingentes transparentes balançam a cada passo.",
     details: "Bucket vermelho · pérolas e bolinhas em prata, verde e laranja na aba · pingentes transparentes na borda · outros acessórios das fotos não acompanham",
     price: 12000, stock: 12, sizes: UNICO,
-    weight: 150, width: 30, height: 15, length: 30,
-    pendente: ["caixa"],
+    weight: 150, ...CAIXA_PEQUENA,
+    pendente: [],
   },
   {
     slug: "tiara-frida",
@@ -156,7 +157,7 @@ const produtos: Peca[] = [
     details: `${SOB_MEDIDA} · só o cinto de correntes e contas, pra usar por cima da roupa · contas translúcidas coloridas e bolinhas em tom prata · correntes com pingentes transparentes · argolas dos lados · short, saia de tecido e top das fotos não inclusos`,
     price: 18000, stock: 10, sizes: UNICO,
     weight: 200, ...CAIXA_ROUPA,
-    pendente: ["quais medidas pedir"],
+    pendente: [],
   },
   {
     slug: "brinco-samba-azul",
@@ -165,7 +166,7 @@ const produtos: Peca[] = [
     tagline: "Vira o rosto e ele muda de cor.",
     blurb: "Pétalas translúcidas em camadas, num brinco curto e cheio. Azul, roxo e verde trocam de lugar conforme a luz.",
     details: "Vendido em par · furta-cor, muda de cor conforme a luz · pétalas translúcidas em camadas · gancho em tom prata",
-    price: 3500, stock: 10, sizes: UNICO,
+    price: 4000, stock: 10, sizes: UNICO,
     weight: 100, ...CAIXA_PEQUENA,
     pendente: [],
   },
@@ -176,21 +177,20 @@ const produtos: Peca[] = [
     tagline: "Um mergulho em cada orelha.",
     blurb: "Discos em azul-petróleo, um por cima do outro, num cacho largo. Quando a luz bate, viram espelho.",
     details: "Vendido em par · discos em azul-petróleo · brilho espelhado · gancho em tom prata · outros acessórios das fotos não acompanham",
-    price: 3500, stock: 10, sizes: UNICO,
+    price: 4000, stock: 10, sizes: UNICO,
     weight: 100, ...CAIXA_PEQUENA,
     pendente: [],
   },
   {
-    // Fora da planilha: preço igual ao dos outros dois brincos novos, até a Manon confirmar
     slug: "brinco-flor-de-carnaval",
     name: "Brinco Flor de Carnaval",
     category: "Brinco",
     tagline: "Uma flor que só abre na folia.",
     blurb: "Uma flor furta-cor na ponta de uma haste fina prateada. As pétalas passam por azul, verde e roxo conforme a luz.",
     details: "Vendido em par · flor furta-cor, muda de cor conforme a luz · haste fina e gancho em tom prata · argolas douradas e outros acessórios das fotos não acompanham",
-    price: 3500, stock: 10, sizes: UNICO,
+    price: 4000, stock: 10, sizes: UNICO,
     weight: 100, ...CAIXA_PEQUENA,
-    pendente: ["preço"],
+    pendente: [],
   },
 ];
 

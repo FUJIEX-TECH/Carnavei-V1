@@ -3,7 +3,7 @@ import { isSobMedida } from "@/lib/sob-medida";
 import type { CartItem } from "@/lib/session";
 
 // O que a cliente precisa passar, por categoria: campo da mensagem e como a tela e o e-mail pedem.
-// Categoria fora da lista usa as medidas do top. As da saia ainda são provisórias: a Carnavei confirma.
+// Categoria fora da lista usa as medidas do top.
 const MEDIDAS_TOP = [
   ["Tamanho do sutiã", "do tamanho do seu sutiã"],
   ["Altura", "da sua altura"],
@@ -13,7 +13,6 @@ const MEDIDAS: Record<string, string[][]> = {
   "Saia": [
     ["Cintura", "da medida da sua cintura"],
     ["Quadril", "da medida do seu quadril"],
-    ["Altura", "da sua altura"],
   ],
 };
 

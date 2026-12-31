@@ -103,7 +103,6 @@ const brincos: Peca[] = [
     pendente: [],
   },
   {
-    // Sem linha própria na planilha: preço igual ao dos outros Cachos
     slug: "brinco-cachos-prata",
     name: "Brinco Cachos Prata",
     tagline: "Um espelho que dança com você.",
@@ -111,7 +110,7 @@ const brincos: Peca[] = [
     details: "Discos em tom prata · brilho espelhado · cacho comprido · gancho em tom prata",
     galeria: [1], thumb: true,
     price: 2000, estoque: { "Único": 1 },
-    pendente: ["preço e nome na planilha"],
+    pendente: [],
   },
   {
     slug: "brinco-samba-dourado",
