@@ -15,7 +15,7 @@ export type Product = {
   details: string;
   sizes: string[];
   soldOutSizes: string[];
-  estoque?: Record<string, number>; // unidades por tamanho, só no SALE
+  estoque?: Record<string, number>; // unidades por tamanho, só em peça limitada
 };
 
 export const BRL = (n: number) =>

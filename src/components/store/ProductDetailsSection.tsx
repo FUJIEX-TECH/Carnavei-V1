@@ -15,7 +15,9 @@ const SHIPPING_ITEMS = [
 export const ProductDetailsSection = forwardRef<HTMLElement, { product: Product }>(
   function ProductDetailsSection({ product }, ref) {
     const detailItems = product.details.split(" · ").map((s) => s.trim());
-    const prazo = prazoProducao(product.category, product.details.startsWith("Feito sob medida"));
+    const prazo = product.estoque
+      ? null
+      : prazoProducao(product.category, product.details.startsWith("Feito sob medida"));
     const shippingItems = prazo ? [prazo, ...SHIPPING_ITEMS] : SHIPPING_ITEMS;
 
     return (

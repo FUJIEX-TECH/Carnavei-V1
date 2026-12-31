@@ -201,6 +201,31 @@
   border-radius: 6px;
 }
 
+.pdp-video-wrap { position: relative; }
+.pdp-video-btn {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(43, 37, 48, 0.55);
+  cursor: pointer;
+}
+.pdp-video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  display: block;
+  border-radius: 6px;
+}
+
 /* ── Coluna direita — thumbnails ─────────────────────────── */
 .pdp-right {
   grid-column: 3;
@@ -580,6 +605,13 @@
     height: 100%;
     object-fit: cover;
     display: block;
+  }
+  .pdp-slide .pdp-video-wrap { height: 100%; }
+  .pdp-slide .pdp-video {
+    height: 100%;
+    object-position: bottom; /* em tela baixa corta em cima, nunca a peça */
+    aspect-ratio: auto;
+    border-radius: 0;
   }
   .pdp-slide--details {
     overflow-y: auto;

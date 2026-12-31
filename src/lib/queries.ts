@@ -1,7 +1,7 @@
 import { db } from "./db";
 import type { Product } from "./products";
 import { ordenarVitrine } from "@/lib/vitrine";
-import { estoqueLimitado, precoOriginal } from "@/lib/sale";
+import { REFAZ_RAPIDO, estoqueLimitado, precoOriginal } from "@/lib/sale";
 
 const productInclude = {
   variants: {
@@ -25,7 +25,7 @@ type DbProduct = Awaited<ReturnType<typeof db.product.findFirst>> & {
 };
 
 // O banco não garante a ordem dos tamanhos
-const ORDEM_TAMANHOS = ["PP", "P", "M", "G", "GG"];
+const ORDEM_TAMANHOS = ["PP", "P", "M", "G", "G/GG", "GG"];
 
 function toProduct(p: NonNullable<DbProduct>): Product {
   const sizeAttr = p.variants[0]?.attributeValues.find(
@@ -42,7 +42,7 @@ function toProduct(p: NonNullable<DbProduct>): Product {
     .sort((a, b) => ORDEM_TAMANHOS.indexOf(a) - ORDEM_TAMANHOS.indexOf(b));
 
   const soldOutSizes = p.variants
-    .filter((v) => v.stock === 0)
+    .filter((v) => v.stock === 0 && !REFAZ_RAPIDO.includes(p.slug))
     .flatMap((v) =>
       v.attributeValues
         .filter((av) => av.attribute.name === "Tamanho")

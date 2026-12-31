@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { Fragment, useState, useRef, useEffect } from "react";
 import { Check, X, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { BRL, maxInstallments } from "@/lib/products";
 import type { Product } from "@/lib/products";
 import { ProductDetailsSection } from "@/components/store/ProductDetailsSection";
 import { CartDrawer } from "@/components/store/CartDrawer";
+import { ProductVideo } from "@/components/store/ProductVideo";
 import { prazoProducao } from "@/lib/prazos";
+import { videoDoProduto } from "@/lib/videos";
 import "../produto.css";
 
 export function ProductPageClient({
@@ -20,8 +22,11 @@ export function ProductPageClient({
   installment?: string | null;
 }) {
   const sobMedida = product.details.startsWith("Feito sob medida");
-  const prazo = prazoProducao(product.category, sobMedida);
-  // Estoque só vem preenchido no SALE; nas outras peças não há limite
+  const video = videoDoProduto(product.id);
+  const slides = product.images.length + (video ? 1 : 0) + 1; // fotos, vídeo e detalhes
+  // Peça com estoque limitado já está pronta: não tem prazo de produção
+  const prazo = product.estoque ? null : prazoProducao(product.category, sobMedida);
+  // Estoque só vem preenchido em peça limitada; nas outras não há limite
   const unidades = (s: string) => product.estoque?.[s] ?? Infinity;
   const comEstoque = product.sizes.filter((s) => unidades(s) > 0);
   const [size, setSize] = useState(
@@ -62,7 +67,7 @@ export function ProductPageClient({
     if (!el) return;
     requestAnimationFrame(() => {
       const w = el.clientWidth || el.getBoundingClientRect().width;
-      if (w) el.scrollLeft = product.images.length * w;
+      if (w) el.scrollLeft = (slides - 1) * w;
     });
   };
 
@@ -150,23 +155,30 @@ export function ProductPageClient({
       <div className="pdp-carousel-wrap">
         <div className="pdp-carousel" ref={carouselRef}>
           {product.images.map((src, i) => (
-            <div key={i} className="pdp-slide pdp-slide--img">
-              <button
-                className="pdp-slide-btn"
-                onClick={() => setLightboxIdx(i)}
-                aria-label={`Ampliar foto ${i + 1} de ${product.name}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={`${product.name} ${i + 1}`} />
-              </button>
-            </div>
+            <Fragment key={i}>
+              <div className="pdp-slide pdp-slide--img">
+                <button
+                  className="pdp-slide-btn"
+                  onClick={() => setLightboxIdx(i)}
+                  aria-label={`Ampliar foto ${i + 1} de ${product.name}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={`${product.name} ${i + 1}`} />
+                </button>
+              </div>
+              {i === 0 && video && (
+                <div className="pdp-slide">
+                  <ProductVideo video={video} name={product.name} />
+                </div>
+              )}
+            </Fragment>
           ))}
           <div className="pdp-slide pdp-slide--details">
             <ProductDetailsSection product={product} />
           </div>
         </div>
         <div className="pdp-carousel-counter">
-          {slideIdx + 1} / {product.images.length + 1}
+          {slideIdx + 1} / {slides}
         </div>
       </div>
 
@@ -274,15 +286,21 @@ export function ProductPageClient({
       {/* ── Galeria central (desktop) ── */}
       <main className="pdp-gallery">
         {product.images.map((src, i) => (
-          <div
-            key={i}
-            className="pdp-gallery-item pdp-gallery-item--clickable"
-            onClick={() => setLightboxIdx(i)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={`${product.name} ${i + 1}`} />
-            <span className="pdp-gallery-expand" aria-hidden>⤢</span>
-          </div>
+          <Fragment key={i}>
+            <div
+              className="pdp-gallery-item pdp-gallery-item--clickable"
+              onClick={() => setLightboxIdx(i)}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`${product.name} ${i + 1}`} />
+              <span className="pdp-gallery-expand" aria-hidden>⤢</span>
+            </div>
+            {i === 0 && video && (
+              <div className="pdp-gallery-item">
+                <ProductVideo video={video} name={product.name} />
+              </div>
+            )}
+          </Fragment>
         ))}
         <ProductDetailsSection product={product} ref={detailsRef} />
       </main>
@@ -292,7 +310,7 @@ export function ProductPageClient({
         {others.map((p) => (
           <Link key={p.id} href={`/produto/${p.id}`} className="pdp-other-link">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.images[0]} alt={p.name} />
+            <img src={p.thumbnail ?? p.images[0]} alt={p.name} />
             <span className="pdp-other-label">{p.name}</span>
           </Link>
         ))}
