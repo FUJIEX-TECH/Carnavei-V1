@@ -5,7 +5,17 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 // Remetente: troca para um domínio verificado (ex: "Carnavei <pedidos@carnavei.com>")
 // quando o domínio existir. onboarding@resend.dev só entrega pro e-mail da conta Resend.
 const FROM = process.env.EMAIL_FROM || "Carnavei <onboarding@resend.dev>";
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "";
+
+// Quem recebe o aviso de venda: ADMIN_NOTIFICATION_EMAILS (separados por vírgula) ou, se vazia, ADMIN_EMAIL.
+const listaDeEmails = (v = "") => [...new Set(v.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean))];
+const avisados = listaDeEmails(process.env.ADMIN_NOTIFICATION_EMAILS);
+const EMAILS_DA_LOJA = avisados.length ? avisados : listaDeEmails(process.env.ADMIN_EMAIL);
+
+// O Resend devolve o erro em vez de lançar. No log não vai nome, e-mail nem a mensagem do erro, que pode citar o endereço.
+function registraFalha<T extends { error: { name: string; statusCode: number | null } | null }>(envio: T, qual: string, orderRef = "") {
+  if (envio.error) console.error(`[${qual}] não enviado`, orderRef, envio.error.name, envio.error.statusCode);
+  return envio;
+}
 
 const BRAND = {
   paper: "#FBF8F4",
@@ -68,7 +78,7 @@ export async function sendWelcomeEmail(to: string, name: string, setPasswordUrl:
       Você também pode entrar com o Google usando este mesmo e-mail. Se preferir
       não criar conta agora, sem problemas — seus pedidos ficam guardados.
     </p>`);
-  return resend.emails.send({ from: FROM, to, subject: "Sua conta na Carnavei está pronta 💛", html });
+  return registraFalha(await resend.emails.send({ from: FROM, to, subject: "Sua conta na Carnavei está pronta 💛", html }), "boas-vindas");
 }
 
 // ── Confirmação de pedido (cliente) ───────────────────────────────────
@@ -152,12 +162,13 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
       ${a.street}, ${a.number}${a.complement ? " · " + a.complement : ""}<br>
       ${a.district} · ${a.city}/${a.state} · CEP ${a.cep}
     </p>`);
-  return resend.emails.send({ from: FROM, to: data.customerEmail, subject: `Pedido confirmado #${data.orderRef} · Carnavei`, html });
+  const envio = await resend.emails.send({ from: FROM, to: data.customerEmail, subject: `Pedido confirmado #${data.orderRef} · Carnavei`, html });
+  return registraFalha(envio, "confirmacao-pedido", data.orderRef);
 }
 
 // ── Novo pedido (admin) ───────────────────────────────────────────────
 export async function sendAdminOrderEmail(data: OrderEmailData) {
-  if (!ADMIN_EMAIL) return; // sem admin configurado, não envia
+  if (!EMAILS_DA_LOJA.length) return; // sem admin configurado, não envia
   const html = shell(`
     <h1 style="margin:0 0 8px;font-size:20px;">Novo pedido #${data.orderRef}</h1>
     ${data.semEstoque?.length ? `<p style="margin:0 0 16px;padding:16px;border:1px solid ${BRAND.terracotta};border-radius:12px;font-size:14px;line-height:1.6;"><strong>Atenção: vendida além do estoque.</strong> ${data.semEstoque.join(", ")}. Confira se você ainda tem a peça antes de postar. Se não tiver, fale com a cliente e devolva o valor.</p>` : ""}
@@ -171,5 +182,14 @@ export async function sendAdminOrderEmail(data: OrderEmailData) {
       ${linhaDesconto(data.discount)}
     </table>
     <p style="margin:8px 0 0;font-size:16px;font-weight:700;">Total: ${brl(data.total)} <span style="font-weight:400;color:${BRAND.inkSoft};font-size:13px;">(frete ${data.shippingService}: ${brl(data.shippingPrice)})</span></p>`);
-  return resend.emails.send({ from: FROM, to: ADMIN_EMAIL, subject: `🛍️ Novo pedido #${data.orderRef} — ${brl(data.total)}`, html });
+  const subject = `🛍️ Novo pedido #${data.orderRef} — ${brl(data.total)}`;
+  // Um e-mail por pessoa, numa chamada só. "permissive": endereço inválido é recusado sozinho, os outros recebem.
+  const envio = await resend.batch.send(
+    EMAILS_DA_LOJA.map((to) => ({ from: FROM, to, subject, html })),
+    { batchValidation: "permissive" }
+  );
+  registraFalha(envio, "aviso-venda", data.orderRef);
+  // No log vai a posição na lista, sem o endereço.
+  for (const e of envio.data?.errors ?? []) console.error(`[aviso-venda] recusado o ${e.index + 1}º e-mail da lista`, data.orderRef);
+  return envio;
 }
