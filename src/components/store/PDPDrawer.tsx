@@ -15,6 +15,7 @@ import { useState, useEffect } from "react";
 import { X, Check, ChevronUp, ChevronDown } from "lucide-react";
 import { BRL } from "@/lib/products";
 import type { Product } from "@/lib/products";
+import { fotoLeve } from "@/lib/foto-leve";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -150,7 +151,7 @@ export function PDPDrawer({
         <div className="cv-pdp-scroll">
           <div className="cv-pdp-image">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.images[imgIdx]} alt={p.name} />
+            <img src={fotoLeve(p.images[imgIdx], "pagina")} alt={p.name} />
           </div>
 
           {p.images.length > 1 && (
@@ -162,7 +163,7 @@ export function PDPDrawer({
                   onClick={() => setImgIdx(i)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt={`${p.name} ${i + 1}`} />
+                  <img src={fotoLeve(src, "miniatura")} alt={`${p.name} ${i + 1}`} />
                 </button>
               ))}
             </div>

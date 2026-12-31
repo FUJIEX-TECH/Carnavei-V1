@@ -4,6 +4,7 @@ import { forwardRef } from "react";
 import type { Product } from "@/lib/products";
 import { DadosEmpresa } from "@/components/store/DadosEmpresa";
 import { prazoProducao } from "@/lib/prazos";
+import { isSobMedida } from "@/lib/sob-medida";
 
 const SHIPPING_ITEMS = [
   "Entrega em todo o Brasil",
@@ -17,7 +18,7 @@ export const ProductDetailsSection = forwardRef<HTMLElement, { product: Product 
     const detailItems = product.details.split(" · ").map((s) => s.trim());
     const prazo = product.estoque
       ? null
-      : prazoProducao(product.category, product.details.startsWith("Feito sob medida"));
+      : prazoProducao(product.category, isSobMedida(product.details));
     const shippingItems = prazo ? [prazo, ...SHIPPING_ITEMS] : SHIPPING_ITEMS;
 
     return (

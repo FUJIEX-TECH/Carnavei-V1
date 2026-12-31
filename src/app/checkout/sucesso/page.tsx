@@ -40,8 +40,7 @@ export default async function CheckoutSucesso() {
             <p key={peca} className="text-sm font-semibold text-[var(--ink)] mb-1">{peca}</p>
           ))}
           <p className="text-sm text-[var(--ink-soft)] mt-2 mb-5">
-            Sua peça é feita sob medida. Pra começar, a gente precisa do tamanho do seu sutiã,
-            da sua altura e do comprimento do busto.
+            Sua peça é feita sob medida. Pra começar, a gente precisa {medidas.precisa}.
           </p>
           {medidas.link && (
             <a

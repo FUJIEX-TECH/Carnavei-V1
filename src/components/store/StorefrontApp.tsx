@@ -8,6 +8,8 @@ import { DadosEmpresa } from "@/components/store/DadosEmpresa";
 import type { Product } from "@/lib/products";
 import "./storefront.css";
 import { TELAS_DA_HOME } from "@/lib/vitrine";
+import { isSobMedida } from "@/lib/sob-medida";
+import { fotoLeve } from "@/lib/foto-leve";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -45,12 +47,13 @@ function CartDrawer({
             <div className="cv-li" key={i}>
               <div className="cv-li-thumb">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={l.p.images[0]} alt={l.p.name} />
+                <img src={fotoLeve(l.p.images[0], "miniatura")} alt={l.p.name} />
               </div>
               <div className="cv-li-info">
                 <div className="cv-li-name">{l.p.name}</div>
                 <div className="cv-li-var">{l.p.category} / {l.size}</div>
                 <div className="cv-li-price">{BRL(l.p.price * l.qty)}</div>
+                {isSobMedida(l.p.details) && <div className="cv-li-medidas">Feito sob medida: você envia as medidas pelo WhatsApp depois da compra.</div>}
               </div>
               <div className="cv-li-end">
                 <button className="cv-li-qty" onClick={() => onQty(i)}>
@@ -186,7 +189,7 @@ export function StorefrontApp({
             {/* Full-bleed background */}
             <div className="cv-snap-bg">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.hero} alt={p.name} loading={i === 0 ? "eager" : "lazy"} style={p.heroPosition ? { objectPosition: p.heroPosition } : undefined} />
+              <img loading={i === 0 ? "eager" : "lazy"} src={fotoLeve(p.hero, "abertura")} alt={p.name} style={p.heroPosition ? { objectPosition: p.heroPosition } : undefined} />
               <div className="cv-hero-scrim" />
             </div>
 
@@ -245,7 +248,7 @@ export function StorefrontApp({
                 >
                   <div className="cv-card-frame">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.thumbnail ?? p.images[0]} alt={p.name} />
+                    <img loading="lazy" src={fotoLeve(p.thumbnail ?? p.images[0], "grade")} alt={p.name} />
                   </div>
                   <div className="cv-card-meta">
                     <p className="cv-card-eyebrow">{p.eyebrow}</p>

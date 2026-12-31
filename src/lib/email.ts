@@ -84,8 +84,8 @@ type OrderEmailData = {
   shippingService: string;
   address: { street: string; number: string; complement?: string; district: string; city: string; state: string; cep: string };
   orderRef: string;
-  // Só quando há peça sob medida no pedido (ver src/lib/medidas.ts)
-  medidas?: { pecas: string[]; link: string | null } | null;
+  // Só quando há peça sob medida no pedido (ver src/lib/medidas.ts). Vai no e-mail da cliente e no da loja
+  medidas?: { pecas: string[]; campos: string[]; precisa: string; link: string | null } | null;
   // Só no aviso da loja: peças do SALE pagas depois de esgotar
   semEstoque?: string[];
 };
@@ -106,8 +106,8 @@ function blocoMedidas(medidas: OrderEmailData["medidas"]) {
       <p style="margin:0 0 8px;font-size:16px;font-weight:700;">Falta só passar suas medidas</p>
       ${medidas.pecas.map((p) => `<p style="margin:0 0 4px;font-size:14px;font-weight:600;">${p}</p>`).join("")}
       <p style="margin:8px 0 16px;color:${BRAND.inkSoft};font-size:14px;line-height:1.6;">
-        Sua peça é feita sob medida. Pra começar, a gente precisa do tamanho do seu sutiã,
-        da sua altura e do comprimento do busto. Se você já enviou, pode ignorar.
+        Sua peça é feita sob medida. Pra começar, a gente precisa ${medidas.precisa}.
+        Se você já enviou, pode ignorar.
       </p>
       ${medidas.link ? `<p style="margin:0 0 12px;">${btn(medidas.link, "Passar minhas medidas")}</p>` : ""}
       <p style="margin:0;color:${BRAND.inkSoft};font-size:13px;line-height:1.6;">
@@ -165,6 +165,7 @@ export async function sendAdminOrderEmail(data: OrderEmailData) {
       ${data.customerName} · ${data.customerEmail}<br>
       WhatsApp: ${linkTelefone(data.customerPhone)}
     </p>
+    ${data.medidas ? `<p style="margin:0 0 16px;padding:16px;border:1px solid ${BRAND.terracotta};border-radius:12px;font-size:14px;line-height:1.6;"><strong>Sob medida:</strong> ${data.medidas.pecas.join("; ")}. As medidas chegam pelo WhatsApp da loja. Se não chegarem, chame a cliente: ${linkTelefone(data.customerPhone)}. Medidas pedidas: ${data.medidas.campos.join(", ").toLowerCase()}.</p>` : ""}
     <table role="presentation" width="100%" style="border-top:1px solid ${BRAND.line};margin-bottom:8px;">
       ${itemsRows(data.items)}
       ${linhaDesconto(data.discount)}

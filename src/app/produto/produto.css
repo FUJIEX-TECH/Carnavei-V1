@@ -11,7 +11,9 @@
 .pdp-shell {
   position: fixed;
   inset: 0;
-  animation: pdp-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* backwards, não both: com o fim preso, a sacola e a foto ampliada (position: fixed)
+     seguem a altura da página em vez da tela, e no celular o rodapé da sacola some */
+  animation: pdp-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   display: grid;
   grid-template-columns: 200px 1fr 80px;
   grid-template-rows: 1fr 48px;
@@ -423,7 +425,11 @@
   cursor: none;
 }
 
+/* Duas versões da mesma foto, uma sobre a outra: a que chegar primeiro já aparece no tamanho certo */
+.pdp-lightbox-foto { display: grid; place-items: center; }
 .pdp-lightbox img {
+  grid-area: 1 / 1;
+  color: transparent; /* esconde o texto alternativo enquanto carrega */
   max-width: min(90vw, 820px);
   max-height: 90vh;
   object-fit: contain;

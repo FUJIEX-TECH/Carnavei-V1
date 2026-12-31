@@ -3,10 +3,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { X } from "lucide-react";
 import Link from "next/link";
+import { fotoLeve } from "@/lib/foto-leve";
 import "./storefront.css";
 
 type CartItem = { slug: string; size: string; qty: number };
-type Summary = { slug: string; name: string; thumbnail?: string; price: number };
+type Summary = { slug: string; name: string; thumbnail?: string; price: number; sobMedida?: boolean };
 
 async function buscar<T>(url: string): Promise<T[]> {
   const r = await fetch(url);
@@ -103,13 +104,14 @@ export function CartDrawer({
               <div className="cv-li-thumb">
                 {l.p?.thumbnail && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={l.p.thumbnail} alt={l.p?.name ?? l.slug} />
+                  <img src={fotoLeve(l.p.thumbnail, "miniatura")} alt={l.p?.name ?? l.slug} />
                 )}
               </div>
               <div className="cv-li-info">
                 <div className="cv-li-name">{l.p?.name ?? l.slug}</div>
                 <div className="cv-li-var">{l.size}</div>
                 <div className="cv-li-price">{brl((l.p?.price ?? 0) * l.qty)}</div>
+                {l.p?.sobMedida && <div className="cv-li-medidas">Feito sob medida: você envia as medidas pelo WhatsApp depois da compra.</div>}
               </div>
               <div className="cv-li-end">
                 <span className="cv-li-qty" style={{ cursor: "default" }}>{l.qty}×</span>

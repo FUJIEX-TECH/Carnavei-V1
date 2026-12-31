@@ -24,9 +24,9 @@ const SECOES: { titulo: string; texto: string }[] = [
       "Se a peça tiver defeito, fale com a gente em até 90 dias depois de receber. Consertamos, trocamos ou devolvemos o valor.",
   },
   {
-    titulo: "Top sob medida",
+    titulo: "Peça sob medida",
     texto:
-      "Ele é feito com as medidas que você nos passa depois da compra. Se não servir como combinado, a gente ajusta.",
+      "Ela é feita com as medidas que você nos passa depois da compra. Se não servir como combinado, a gente ajusta.",
   },
 ];
 

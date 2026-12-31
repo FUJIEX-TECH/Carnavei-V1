@@ -1,9 +1,13 @@
 // Cadastra os produtos do Carnaval 2027. Não apaga nem altera nada que já existe.
 //
 //   npx tsx prisma/add-carnaval-2027.ts                              só mostra o que faria
-//   npx tsx prisma/add-carnaval-2027.ts --aplicar                    cadastra os que não têm pendência
-//   npx tsx prisma/add-carnaval-2027.ts --aplicar --com-pendencias   cadastra todos (só no banco de desenvolvimento)
+//   npx tsx prisma/add-carnaval-2027.ts --aplicar                    cadastra no banco de teste os que não têm pendência
+//   npx tsx prisma/add-carnaval-2027.ts --aplicar --com-pendencias   cadastra todos (só no banco de teste)
+//   npx tsx prisma/add-carnaval-2027.ts --aplicar --loja-no-ar       cadastra na loja no ar os que não têm pendência
 //
+// O destino é o DATABASE_URL; a primeira linha diz se é o banco de teste ou outro (ver banco-teste.ts).
+// Grava tudo ou nada. Pode rodar com pedidos no banco: só cria peça que ainda não existe.
+// Na loja no ar: backup do banco antes, e simular antes de aplicar.
 // "pendente" lista o que ainda é provisório. Resolveu com a Carnavei: corrija o valor e tire da lista.
 // "home: true" abre a home em tela cheia. A ordem fica em src/lib/vitrine.ts.
 // Publique as fotos (public/images) antes de cadastrar na loja no ar.
@@ -14,6 +18,8 @@ config({ path: resolve(process.cwd(), ".env") });
 import { neonConfig } from "@neondatabase/serverless";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { SOB_MEDIDA } from "../src/lib/sob-medida";
+import { bancoDeDestino } from "./banco-teste";
 import ws from "ws";
 
 neonConfig.webSocketConstructor = ws;
@@ -41,7 +47,7 @@ const produtos = [
     category: "Top",
     tagline: "Cinco flores e o look está pronto.",
     blurb: "Cinco flores de bolinhas prateadas, ligadas uma na outra, com alças trançadas do mesmo jeito. Vai por cima do biquíni, do body ou da camiseta e resolve o look do bloco.",
-    details: "Feito sob medida · pedraria de ABS prateada · 5 flores na faixa da frente · alças trançadas · corrente fina e fecho mosquetão nas costas · biquíni das fotos e enfeite de cabeça do vídeo não inclusos",
+    details: `${SOB_MEDIDA} · pedraria de ABS prateada · 5 flores na faixa da frente · alças trançadas · corrente fina e fecho mosquetão nas costas · biquíni das fotos e enfeite de cabeça do vídeo não inclusos`,
     heroPosition: "50% 60%", home: true,
     foto: 2, thumb: 2, total: 10, porUltimo: 1,
     price: 20000, stock: 12, sizes: ["PP", "P", "M", "G", "GG"],
@@ -91,13 +97,17 @@ const produtos = [
 ];
 
 async function main() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL não definida no .env");
+  const { url, teste } = bancoDeDestino();
   const aplicar = process.argv.includes("--aplicar");
   const comPendencias = process.argv.includes("--com-pendencias");
+  const lojaNoAr = process.argv.includes("--loja-no-ar");
+  if (comPendencias && !teste) throw new Error("--com-pendencias só vale no banco de teste. Nada foi feito");
+  if (aplicar && !teste && !lojaNoAr) throw new Error("fora do banco de teste, --aplicar pede também --loja-no-ar. Nada foi feito");
+  if (lojaNoAr && teste) throw new Error("--loja-no-ar foi pedido, mas o destino é o banco de teste. Nada foi feito");
 
   const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: url }) } as never);
   try {
+    const novas: { p: (typeof produtos)[number]; rotulo: string }[] = [];
     for (const p of produtos) {
       const rotulo = `${p.name} (R$ ${(p.price / 100).toFixed(2)}, estoque ${p.stock})`;
       if (await prisma.product.findUnique({ where: { slug: p.slug } })) {
@@ -113,13 +123,17 @@ async function main() {
         console.log(`  cadastraria: ${rotulo}`);
         continue;
       }
+      novas.push({ p, rotulo });
+    }
+    if (!novas.length) return;
 
-      const todas = fotos(p.slug, p.total);
-      const capa = todas[p.foto - 1];
-      const fim = todas.filter((_, i) => i + 1 === p.porUltimo);
-      // a capa abre a galeria; "porUltimo" manda uma foto pro fim
-      const imgs = [capa, ...todas.filter((f) => f !== capa && !fim.includes(f)), ...fim];
-      await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      for (const { p } of novas) {
+        const todas = fotos(p.slug, p.total);
+        const capa = todas[p.foto - 1];
+        const fim = todas.filter((_, i) => i + 1 === p.porUltimo);
+        // a capa abre a galeria; "porUltimo" manda uma foto pro fim
+        const imgs = [capa, ...todas.filter((f) => f !== capa && !fim.includes(f)), ...fim];
         const product = await tx.product.create({
           data: {
             slug: p.slug,
@@ -159,12 +173,19 @@ async function main() {
             },
           });
         }
-      }, { timeout: 20000 });
-      console.log(`  cadastrado: ${rotulo}`);
-    }
+      }
+    }, { maxWait: 10000, timeout: 120000 });
+    for (const { rotulo } of novas) console.log(`  cadastrado: ${rotulo}`);
   } finally {
     await prisma.$disconnect();
   }
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  // Só a mensagem, sem o endereço do banco, que o erro de conexão traz
+  const url = process.env.DATABASE_URL ?? "";
+  const servidor = URL.canParse(url) && new URL(url).hostname;
+  const mensagem = String(e?.message ?? e);
+  console.error(servidor ? mensagem.replaceAll(servidor, "[servidor]") : mensagem);
+  process.exit(1);
+});

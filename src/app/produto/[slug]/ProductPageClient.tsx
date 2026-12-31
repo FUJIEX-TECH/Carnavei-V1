@@ -9,6 +9,8 @@ import { ProductDetailsSection } from "@/components/store/ProductDetailsSection"
 import { CartDrawer } from "@/components/store/CartDrawer";
 import { ProductVideo } from "@/components/store/ProductVideo";
 import { prazoProducao } from "@/lib/prazos";
+import { isSobMedida } from "@/lib/sob-medida";
+import { fotoLeve } from "@/lib/foto-leve";
 import { videoDoProduto } from "@/lib/videos";
 import "../produto.css";
 
@@ -21,7 +23,7 @@ export function ProductPageClient({
   others: Product[];
   installment?: string | null;
 }) {
-  const sobMedida = product.details.startsWith("Feito sob medida");
+  const sobMedida = isSobMedida(product.details);
   const video = videoDoProduto(product.id);
   const slides = product.images.length + (video ? 1 : 0) + 1; // fotos, vídeo e detalhes
   // Peça com estoque limitado já está pronta: não tem prazo de produção
@@ -59,8 +61,27 @@ export function ProductPageClient({
     return () => window.removeEventListener("keydown", handler);
   }, [lightboxIdx, product]);
 
-  const scrollToDetails = () =>
-    detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Desliga o acerto de posição do botão Detalhes; também na troca de peça e ao sair da página
+  const soltarDetalhes = useRef<(() => void) | null>(null);
+  useEffect(() => () => soltarDetalhes.current?.(), [product.id]);
+
+  const scrollToDetails = () => {
+    soltarDetalhes.current?.();
+    const el = detailsRef.current;
+    if (!el?.parentElement) return;
+    // Foto mais alta que 4:5 empurra os detalhes quando chega, às vezes bem depois do salto: a cada
+    // mudança de altura acerta de novo, até a cliente mexer na página. Observar já faz a primeira rolagem.
+    const alturas = new ResizeObserver(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
+    for (const item of el.parentElement.children) alturas.observe(item);
+    const gestos = new AbortController();
+    const soltar = () => {
+      alturas.disconnect();
+      gestos.abort();
+    };
+    soltarDetalhes.current = soltar;
+    for (const gesto of ["wheel", "touchstart", "pointerdown", "keydown"])
+      window.addEventListener(gesto, soltar, { passive: true, signal: gestos.signal });
+  };
 
   const scrollToDetailsSlide = () => {
     const el = carouselRef.current;
@@ -162,8 +183,9 @@ export function ProductPageClient({
                   onClick={() => setLightboxIdx(i)}
                   aria-label={`Ampliar foto ${i + 1} de ${product.name}`}
                 >
+                  {/* A foto seguinte já vem carregada, pra não aparecer vazia quando a cliente passa */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt={`${product.name} ${i + 1}`} />
+                  <img loading={i <= slideIdx + 1 ? "eager" : "lazy"} src={fotoLeve(src, "pagina")} alt={`${product.name} ${i + 1}`} />
                 </button>
               </div>
               {i === 0 && video && (
@@ -262,7 +284,7 @@ export function ProductPageClient({
 
         {sobMedida && (
           <p className="pdp-sob-medida">
-            <strong>Feito sob medida pra você.</strong> Escolha o tamanho mais próximo. Depois
+            <strong>Feito sob medida pra você.</strong> {product.sizes.length > 1 && "Escolha o tamanho mais próximo. "}Depois
             da compra, você passa suas medidas pelo WhatsApp.
           </p>
         )}
@@ -291,8 +313,9 @@ export function ProductPageClient({
               className="pdp-gallery-item pdp-gallery-item--clickable"
               onClick={() => setLightboxIdx(i)}
             >
+              {/* width e height só guardam o lugar até a foto chegar; depois vale a proporção dela */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`${product.name} ${i + 1}`} />
+              <img loading={i === 0 ? "eager" : "lazy"} width={1200} height={1500} src={fotoLeve(src, "pagina")} alt={`${product.name} ${i + 1}`} />
               <span className="pdp-gallery-expand" aria-hidden>⤢</span>
             </div>
             {i === 0 && video && (
@@ -310,7 +333,7 @@ export function ProductPageClient({
         {others.map((p) => (
           <Link key={p.id} href={`/produto/${p.id}`} className="pdp-other-link">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.thumbnail ?? p.images[0]} alt={p.name} />
+            <img loading="lazy" src={fotoLeve(p.thumbnail ?? p.images[0], "miniatura")} alt={p.name} />
             <span className="pdp-other-label">{p.name}</span>
           </Link>
         ))}
@@ -323,7 +346,7 @@ export function ProductPageClient({
         </button>
         {sobMedida && (
           <p className="pdp-sob-medida-barra">
-            <strong>Feito sob medida.</strong> Escolha o tamanho mais próximo. Depois da compra,
+            <strong>Feito sob medida.</strong> {product.sizes.length > 1 && "Escolha o tamanho mais próximo. "}Depois da compra,
             você passa suas medidas pelo WhatsApp.
           </p>
         )}
@@ -348,12 +371,14 @@ export function ProductPageClient({
               <ChevronLeft size={28} />
             </button>
           )}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={product.images[lightboxIdx]}
-            alt={`${product.name} ${lightboxIdx + 1}`}
-            onClick={(e) => e.stopPropagation()}
-          />
+          {/* Aqui vai o arquivo original, sem reduzir: é onde a cliente olha o detalhe. A versão leve
+              fica por trás, no mesmo lugar, enquanto ele chega; a key evita mostrar a foto anterior. */}
+          <div key={lightboxIdx} className="pdp-lightbox-foto" onClick={(e) => e.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={fotoLeve(product.images[lightboxIdx], "pagina")} alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={product.images[lightboxIdx]} alt={`${product.name} ${lightboxIdx + 1}`} />
+          </div>
           {lightboxIdx < product.images.length - 1 && (
             <button
               className="pdp-lightbox-nav pdp-lightbox-next"

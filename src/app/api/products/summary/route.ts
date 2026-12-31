@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { isSobMedida } from "@/lib/sob-medida";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -14,6 +15,7 @@ export async function GET(req: Request) {
       slug: true,
       name: true,
       thumbnail: true,
+      details: true,
       variants: { select: { price: true }, take: 1 },
     },
   });
@@ -23,6 +25,7 @@ export async function GET(req: Request) {
       slug: p.slug,
       name: p.name,
       thumbnail: p.thumbnail,
+      sobMedida: isSobMedida(p.details),
       price: (p.variants[0]?.price ?? 0) / 100,
     }))
   );

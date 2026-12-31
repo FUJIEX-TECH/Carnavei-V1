@@ -1,9 +1,10 @@
-// Cadastra as peças do SALE. Não apaga nem altera nada que já existe.
+// Cadastra as peças do SALE, mais o Brinco Abre Alas (saiu do SALE, preço normal). Não apaga nem altera nada que já existe.
 //
 //   npx tsx prisma/add-sale-2027.ts                              só mostra o que faria
 //   npx tsx prisma/add-sale-2027.ts --aplicar                    cadastra as que não têm pendência
-//   npx tsx prisma/add-sale-2027.ts --aplicar --com-pendencias   cadastra todas (só no banco de desenvolvimento)
+//   npx tsx prisma/add-sale-2027.ts --aplicar --com-pendencias   cadastra todas
 //
+// Só roda no banco de teste (ver banco-teste.ts) e recusa se houver pedido. Grava tudo ou nada.
 // "price" é o preço cobrado, em centavos. O preço original fica em src/lib/sale.ts, e é estar
 // naquela lista que limita a venda ao estoque (menos as de REFAZ_RAPIDO, que vendem sem limite):
 // publique o código antes de cadastrar na loja no ar.
@@ -17,7 +18,9 @@ config({ path: resolve(process.cwd(), ".env") });
 import { neonConfig } from "@neondatabase/serverless";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { PRECO_ORIGINAL, estoqueLimitado } from "../src/lib/sale";
+import { PRECO_ORIGINAL, REFAZ_RAPIDO, estoqueLimitado } from "../src/lib/sale";
+import { urlDoBancoDeTeste } from "./banco-teste";
+import { acharFoto } from "./fotos";
 import ws from "ws";
 
 neonConfig.webSocketConstructor = ws;
@@ -102,6 +105,17 @@ const brincos: Peca[] = [
     pendente: [],
   },
   {
+    // Sem linha própria na planilha: preço igual ao dos outros Cachos
+    slug: "brinco-cachos-prata",
+    name: "Brinco Cachos Prata",
+    tagline: "Um espelho que dança com você.",
+    blurb: "Discos prateados, um por cima do outro, num cacho comprido e cheio. Pega a luz de todo lado e vai com qualquer cor de look.",
+    details: "Discos em tom prata · brilho espelhado · cacho comprido · gancho em tom prata",
+    galeria: [1], thumb: true,
+    price: 2000, estoque: { "Único": 1 },
+    pendente: ["preço e nome na planilha"],
+  },
+  {
     slug: "brinco-samba-dourado",
     name: "Brinco Samba Dourado",
     tagline: "Ele samba antes de você.",
@@ -138,7 +152,7 @@ const brincos: Peca[] = [
     blurb: "Três grupos de discos sobrepostos, um abaixo do outro. Tem prata, transparência e reflexos que passam por verde, roxo e dourado.",
     details: "3 grupos de discos sobrepostos em cada brinco · prata, transparente e reflexos coloridos · gancho em tom prata · tiara de flores e outros brincos da foto não acompanham",
     galeria: [1],
-    price: 2000, estoque: { "Único": 1 },
+    price: 3500, estoque: { "Único": 1 },
     pendente: [],
   },
   {
@@ -250,25 +264,34 @@ const produtos = [
 const emReais = (centavos: number) => `R$ ${(centavos / 100).toFixed(2)}`;
 
 async function main() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL não definida no .env");
+  const url = urlDoBancoDeTeste();
   const aplicar = process.argv.includes("--aplicar");
   const comPendencias = process.argv.includes("--com-pendencias");
 
   // Confere tudo antes de gravar. Fora de sale.ts a peça venderia sem limite de estoque;
   // sem a foto, a página abriria quebrada.
+  // Peça pendente que não vai entrar só ganha aviso.
   const itens = produtos.map((p) => {
-    const original = PRECO_ORIGINAL[p.slug];
+    // Fora do SALE só passa quem vende sem limite de propósito
+    const original = PRECO_ORIGINAL[p.slug] ?? (REFAZ_RAPIDO.includes(p.slug) ? p.price / 100 : undefined);
     if (original === undefined) throw new Error(`${p.slug} não está em src/lib/sale.ts`);
-    const images = p.galeria.map((n) => `/images/${p.slug}-${n}.jpg`);
-    const thumbnail = p.thumb ? `/images/${p.slug}-thumb.jpg` : images[0];
+    const images = p.galeria.map((n) => acharFoto(p.slug, n) ?? `/images/${p.slug}-${n}.jpg`);
+    const thumbnail = p.thumb ? acharFoto(p.slug, "thumb") ?? `/images/${p.slug}-thumb.jpg` : images[0];
     const semFoto = [...images, thumbnail].filter((f) => !existsSync(resolve(process.cwd(), `public${f}`)));
-    if (semFoto.length) throw new Error(`faltam fotos: ${semFoto.join(", ")}`);
+    if (semFoto.length) {
+      const aviso = `faltam fotos: ${[...new Set(semFoto)].join(", ")}`;
+      if (!p.pendente.length || (aplicar && comPendencias)) throw new Error(aviso);
+      console.log(`  ${aviso}`);
+    }
     return { ...p, original: original * 100, images, thumbnail };
   });
 
   const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: url }) } as never);
   try {
+    const pedidos = await prisma.order.count();
+    if (pedidos) throw new Error(`há ${pedidos} pedido(s) no banco: nada foi gravado`);
+
+    const novas: { p: (typeof itens)[number]; rotulo: string }[] = [];
     for (const p of itens) {
       const estoque = estoqueLimitado(p.slug)
         ? `estoque ${Object.entries(p.estoque).map(([size, stock]) => `${size} ${stock}`).join(", ")}`
@@ -288,15 +311,20 @@ async function main() {
         console.log(`  cadastraria: ${rotulo}`);
         continue;
       }
+      novas.push({ p, rotulo });
+    }
+    if (!novas.length) return;
 
-      await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      if (await tx.order.count()) throw new Error("entrou pedido agora: nada foi gravado");
+      for (const { p } of novas) {
         const product = await tx.product.create({
           data: {
             slug: p.slug,
             name: p.name,
             category: p.category,
             // A aba SALE só lista peça com desconto; sem desconto, o rótulo não promete SALE
-            eyebrow: p.original > p.price ? "SALE" : "Estoque limitado",
+            eyebrow: p.original > p.price ? "SALE" : estoqueLimitado(p.slug) ? "Estoque limitado" : "Carnaval 2027",
             tagline: p.tagline,
             blurb: p.blurb,
             details: p.details,
@@ -329,9 +357,9 @@ async function main() {
             },
           });
         }
-      }, { timeout: 20000 });
-      console.log(`  cadastrado: ${rotulo}`);
-    }
+      }
+    }, { maxWait: 10000, timeout: 120000 });
+    for (const { rotulo } of novas) console.log(`  cadastrado: ${rotulo}`);
   } finally {
     await prisma.$disconnect();
   }

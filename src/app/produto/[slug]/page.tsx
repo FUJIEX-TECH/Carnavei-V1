@@ -1,10 +1,8 @@
 import { notFound } from "next/navigation";
 import { getProductBySlug, getProducts } from "@/lib/queries";
 import { getInstallment, installmentLabel } from "@/lib/installments";
+import { fotoLeve } from "@/lib/foto-leve";
 import { ProductPageClient } from "./ProductPageClient";
-
-// Versão leve da foto: o WhatsApp costuma ignorar prévia pesada
-const previa = (src: string) => `/_next/image?url=${encodeURIComponent(src)}&w=1200&q=75`;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -20,7 +18,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       siteName: "Carnavei",
       locale: "pt_BR",
       type: "website" as const,
-      images: product.images.slice(0, 1).map((src) => previa(src)),
+      // Versão leve: o WhatsApp costuma ignorar prévia pesada
+      images: product.images.filter(Boolean).slice(0, 1).map((src) => fotoLeve(src, "grade")),
     },
   };
 }
