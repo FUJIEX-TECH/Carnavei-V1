@@ -32,6 +32,7 @@ type Peca = {
   thumb?: boolean; // tem miniatura própria: <slug>-thumb.jpg
   price: number;
   estoque: Record<string, number>;
+  weight?: number; // só quando foge do peso da categoria
   pendente: string[];
 };
 
@@ -201,7 +202,8 @@ const tops: Peca[] = [
     details: "Peça pronta · rede de contas douradas, peroladas e transparentes · alças de corrente · pingentes nas pontas · biquíni, brincos e outros acessórios das fotos não inclusos",
     galeria: [1, 3, 2],
     price: 10000, estoque: { P: 21, M: 14, "G/GG": 2 },
-    pendente: ["peso"],
+    weight: 300,
+    pendente: [],
   },
   {
     slug: "top-sereia-prata",
@@ -211,17 +213,18 @@ const tops: Peca[] = [
     details: "Peça pronta · rede de contas prateadas, peroladas e transparentes · alças de corrente · pingentes nas pontas · biquíni, brincos e outros acessórios das fotos não inclusos",
     galeria: [2, 3, 1],
     price: 10000, estoque: { P: 10, M: 24, "G/GG": 7 },
-    pendente: ["peso"],
+    weight: 300,
+    pendente: [],
   },
   {
     slug: "top-melancia",
     name: "Top Melancia",
     tagline: "Fatia de verão, com semente e tudo.",
     blurb: "Crochê vermelho, branco e verde, com contas pretas no lugar das sementes. As alças levam bolinhas coloridas e a frente tem amarração.",
-    details: "Peça pronta · crochê em vermelho, branco e verde · contas pretas · alças com bolinhas vermelhas e verdes · amarração na frente · brincos das fotos não acompanham",
+    details: "Peça pronta · tamanho único · crochê em vermelho, branco e verde · contas pretas · alças com bolinhas vermelhas e verdes · amarração na frente · brincos das fotos não acompanham",
     galeria: [1, 2],
     price: 12000, estoque: { "Único": 1 },
-    pendente: ["tamanho (o print não informa)"],
+    pendente: [],
   },
 ];
 

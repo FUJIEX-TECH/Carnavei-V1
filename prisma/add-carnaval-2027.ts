@@ -41,7 +41,7 @@ const produtos = [
     category: "Top",
     tagline: "Cinco flores e o look está pronto.",
     blurb: "Cinco flores de bolinhas prateadas, ligadas uma na outra, com alças trançadas do mesmo jeito. Vai por cima do biquíni, do body ou da camiseta e resolve o look do bloco.",
-    details: "Feito sob medida · pedraria de ABS prateada · 5 flores na faixa da frente · alças trançadas · corrente fina e fecho mosquetão nas costas · biquíni das fotos não incluso",
+    details: "Feito sob medida · pedraria de ABS prateada · 5 flores na faixa da frente · alças trançadas · corrente fina e fecho mosquetão nas costas · biquíni das fotos e enfeite de cabeça do vídeo não inclusos",
     heroPosition: "50% 60%", home: true,
     foto: 2, thumb: 2, total: 10, porUltimo: 1,
     price: 20000, stock: 12, sizes: ["PP", "P", "M", "G", "GG"],
