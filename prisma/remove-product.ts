@@ -4,15 +4,17 @@
 //   npx tsx prisma/remove-product.ts                                     só mostra o status de cada item e o que mudaria
 //   npx tsx prisma/remove-product.ts --aplicar                           tira da vitrine no banco de teste
 //   npx tsx prisma/remove-product.ts --aplicar --loja-no-ar              tira da vitrine na loja no ar
-//   npx tsx prisma/remove-product.ts --desfazer <arquivo>                só mostra como cada item voltaria
-//   npx tsx prisma/remove-product.ts --desfazer <arquivo> --aplicar      devolve o status anterior (na loja no ar, com --loja-no-ar)
+//   npx tsx prisma/remove-product.ts --desfazer <arquivo>                só mostra o que voltaria pra vitrine
+//   npx tsx prisma/remove-product.ts --desfazer <arquivo> --aplicar      devolve (na loja no ar, com --loja-no-ar)
 //
 // O destino é o DATABASE_URL; a primeira linha diz se é o banco de teste ou outro (ver banco-teste.ts).
-// Grava tudo ou nada. Antes de gravar, guarda o status de cada item em prisma/status-antes/, fora do
-// git: é esse o <arquivo> do --desfazer, e só vale pro banco de onde saiu.
+// Grava tudo ou nada. Os itens que saíram ficam anotados num arquivo em prisma/status-antes/, fora do
+// git: é esse o <arquivo> do --desfazer. Ele nasce "pendente", vira "confirmada" depois que o banco
+// gravou e "desfeita" depois de usado. O desfazer só reativa, só itens da lista abaixo, e só aceita a
+// retirada confirmada mais nova do mesmo banco.
 // Recusa se a loja fosse ficar sem nenhuma peça ativa: cadastre as do Carnaval antes.
 import { config } from "dotenv";
-import { mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "fs";
 import { resolve } from "path";
 config({ path: resolve(process.cwd(), ".env") });
 
@@ -34,70 +36,104 @@ const slugsToRemove = [
   "lenco-brasilidades",
 ];
 
-type Item = { slug: string; status: "ACTIVE" | "DRAFT" };
+type Registro = {
+  codigo: string; // do banco, ver banco-teste.ts
+  quando: string;
+  situacao: "pendente" | "confirmada" | "desfeita";
+  itens: { slug: string; status: string }[]; // status de antes: sempre ACTIVE
+};
 
-function lerRegistro(arquivo: string, codigo: string): Item[] {
-  const registro = JSON.parse(readFileSync(arquivo, "utf8"));
-  if (registro.codigo !== codigo) throw new Error(`${arquivo} é de outro banco (código ${registro.codigo}). Nada foi feito`);
-  const itens: Item[] = registro.itens;
-  if (!itens?.length || itens.some((i) => !i.slug || !["ACTIVE", "DRAFT"].includes(i.status))) {
-    throw new Error(`${arquivo} não é um registro de status válido. Nada foi feito`);
+function abrir(arquivo: string): Registro {
+  try {
+    return JSON.parse(readFileSync(arquivo, "utf8"));
+  } catch {
+    throw new Error(`não consegui ler o registro ${arquivo}. Nada foi feito`);
   }
-  return itens;
 }
 
-function gravarRegistro(codigo: string, itens: Item[]) {
-  const quando = new Date().toISOString();
-  const arquivo = `${PASTA}/${codigo}-${quando.replace(/[:.]/g, "-")}.json`;
+// Troca o arquivo de uma vez: se o processo cair aqui, o registro anterior continua inteiro
+function salvar(arquivo: string, registro: Registro) {
   mkdirSync(PASTA, { recursive: true });
-  writeFileSync(arquivo, JSON.stringify({ codigo, quando, itens }, null, 2), { flag: "wx" });
-  return arquivo;
+  writeFileSync(`${arquivo}.tmp`, JSON.stringify(registro, null, 2));
+  renameSync(`${arquivo}.tmp`, arquivo);
+}
+
+function conferirRegistro(arquivo: string, codigo: string): Registro {
+  const registro = abrir(arquivo);
+  const recusar = (motivo: string) => { throw new Error(`${arquivo}: ${motivo}. Nada foi feito`); };
+  const { quando, situacao, itens } = registro ?? {};
+
+  if (registro?.codigo !== codigo) recusar("é de outro banco");
+  if (Number.isNaN(Date.parse(quando)) || !Array.isArray(itens) || !itens.length) recusar("não é um registro válido");
+  if (itens.some((i) => !slugsToRemove.includes(i?.slug))) recusar("tem item fora da lista da Copa");
+  if (new Set(itens.map((i) => i.slug)).size !== itens.length) recusar("tem item repetido");
+  if (itens.some((i) => i.status !== "ACTIVE")) recusar("tem item que não estava ativo antes da retirada");
+  console.log(`Retirada de ${new Date(quando).toLocaleString("pt-BR")}`);
+
+  if (situacao === "desfeita") recusar("esta retirada já foi desfeita");
+  if (situacao !== "confirmada") {
+    recusar(`a retirada não foi confirmada (${itens.map((i) => i.slug).join(", ")}). Pra conferir, rode npx tsx prisma/remove-product.ts `
+      + 'sem opções. Se esses itens estão ACTIVE, ela não gravou e não há o que desfazer. Se estão DRAFT, ela gravou: '
+      + 'troque "pendente" por "confirmada" no arquivo e rode o desfazer de novo');
+  }
+  const maisNova = (existsSync(PASTA) ? readdirSync(PASTA) : [])
+    .filter((nome) => nome.endsWith(".json"))
+    .map((nome) => ({ nome, outro: abrir(`${PASTA}/${nome}`) }))
+    .filter(({ outro }) => outro.codigo === codigo && outro.situacao === "confirmada" && outro.quando > quando)
+    .sort((a, b) => a.outro.quando.localeCompare(b.outro.quando))
+    .pop();
+  if (maisNova) recusar(`há uma retirada mais nova, use ${PASTA}/${maisNova.nome}`);
+  return registro;
 }
 
 async function main() {
   const args = process.argv.slice(2);
   const posicao = args.indexOf("--desfazer");
   const [, arquivo] = posicao < 0 ? [] : args.splice(posicao, 2);
-  if (posicao >= 0 && (!arquivo || arquivo.startsWith("--"))) throw new Error("--desfazer pede o arquivo de status. Nada foi feito");
+  if (posicao >= 0 && (!arquivo || arquivo.startsWith("--"))) throw new Error("--desfazer pede o arquivo da retirada. Nada foi feito");
 
   const { url, teste, codigo, aplicar } = lerOpcoes(args);
-  const destino: Item[] = arquivo ? lerRegistro(arquivo, codigo) : slugsToRemove.map((slug) => ({ slug, status: "DRAFT" }));
+  const volta = arquivo ? conferirRegistro(arquivo, codigo) : undefined;
+  const slugs = volta ? volta.itens.map((i) => i.slug) : slugsToRemove;
+  const [antes, depois] = volta ? (["DRAFT", "ACTIVE"] as const) : (["ACTIVE", "DRAFT"] as const);
 
   const prisma = conectar(url);
   const ler = () => prisma.product.findMany({
-    where: { slug: { in: destino.map((d) => d.slug) } },
+    where: { slug: { in: slugs } },
     select: { slug: true, name: true, status: true },
   });
 
   try {
     const atuais = await ler();
-    const mudancas: (Item & { antes: Item["status"] })[] = [];
-    for (const { slug, status } of destino) {
+    for (const slug of slugs) {
       const atual = atuais.find((p) => p.slug === slug);
-      if (!atual) {
-        console.log(`  não encontrado, pulando: ${slug}`);
-        continue;
-      }
-      const muda = atual.status !== status;
-      console.log(`  ${atual.name} (${slug}): ${atual.status}${muda ? ` -> ${status}` : ", não muda"}`);
-      if (muda) mudancas.push({ slug, status, antes: atual.status });
+      if (!atual) console.log(`  não encontrado, pulando: ${slug}`);
+      else console.log(`  ${atual.name} (${slug}): ${atual.status}${atual.status === antes ? ` -> ${depois}` : ", não muda"}`);
     }
-    if (!mudancas.length) return console.log("Nada a mudar.");
+    const mudar = atuais.filter((p) => p.status === antes).map((p) => p.slug);
+    if (!mudar.length) {
+      console.log("Nada a mudar.");
+      if (volta && aplicar) salvar(arquivo, { ...volta, situacao: "desfeita" });
+      return;
+    }
 
     const ativas = await prisma.product.count({ where: { status: "ACTIVE" } });
-    const depois = mudancas.reduce((n, m) => n + (m.status === "ACTIVE" ? 1 : -1), ativas);
-    console.log(`Peças ativas na loja: ${ativas} -> ${depois}`);
-    if (depois < 1) throw new Error("a loja ficaria sem nenhuma peça ativa. Nada foi feito");
+    const restam = volta ? ativas + mudar.length : ativas - mudar.length;
+    console.log(`Peças ativas na loja: ${ativas} -> ${restam}`);
+    if (restam < 1) throw new Error("a loja ficaria sem nenhuma peça ativa. Nada foi feito");
     if (!aplicar) return console.log("Simulação: nada foi gravado.");
 
-    if (!arquivo) {
-      const registro = gravarRegistro(codigo, atuais.map(({ slug, status }) => ({ slug, status })));
-      console.log(`Pra desfazer: npx tsx prisma/remove-product.ts --desfazer ${registro} --aplicar${teste ? "" : " --loja-no-ar"}`);
+    const quando = new Date().toISOString();
+    const registro: Registro = volta ?? { codigo, quando, situacao: "pendente", itens: mudar.map((slug) => ({ slug, status: antes })) };
+    const caminho = arquivo ?? `${PASTA}/${codigo}-${quando.replace(/[:.]/g, "-")}.json`;
+    if (!volta) {
+      salvar(caminho, registro);
+      console.log(`Registro (pendente até o banco gravar): ${caminho}`);
     }
 
     await prisma.$transaction(async (tx) => {
-      for (const { slug, status, antes } of mudancas) {
-        const { count } = await tx.product.updateMany({ where: { slug, status: antes }, data: { status } });
+      for (const slug of mudar) {
+        const { count } = await tx.product.updateMany({ where: { slug, status: antes }, data: { status: depois } });
         if (count !== 1) throw new Error(`${slug} mudou enquanto o script rodava: nada foi gravado`);
       }
       if (!(await tx.product.count({ where: { status: "ACTIVE" } }))) {
@@ -105,7 +141,10 @@ async function main() {
       }
     }, { maxWait: 10000, timeout: 60000 });
 
-    console.log("Gravado. Lido do banco:");
+    console.log("Gravado no banco.");
+    salvar(caminho, { ...registro, situacao: volta ? "desfeita" : "confirmada" });
+    if (!volta) console.log(`Pra desfazer: npx tsx prisma/remove-product.ts --desfazer ${caminho} --aplicar${teste ? "" : " --loja-no-ar"}`);
+    console.log("Lido do banco:");
     for (const p of await ler()) console.log(`  ${p.name} (${p.slug}): ${p.status}`);
   } finally {
     await prisma.$disconnect();
