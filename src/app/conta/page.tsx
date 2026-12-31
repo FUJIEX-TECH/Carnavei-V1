@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { auth, signOut } from "@/auth";
 import { db } from "@/lib/db";
+import { comTamanho } from "@/lib/utils";
 import { redirect } from "next/navigation";
 
 export const metadata = { title: "Minha conta · Carnavei" };
@@ -28,7 +29,7 @@ export default async function ContaPage() {
     where: { customerEmail: session.user.email ?? "" },
     orderBy: { createdAt: "desc" },
     include: {
-      items: { include: { variant: { include: { product: true } } } },
+      items: { include: { variant: { include: { product: true, attributeValues: true } } } },
     },
   });
 
@@ -93,7 +94,7 @@ export default async function ContaPage() {
                 <ul className="space-y-1 text-sm text-[var(--ink-soft)] mb-3">
                   {order.items.map((it) => (
                     <li key={it.id} className="flex justify-between">
-                      <span>{it.variant.product.name} ×{it.quantity}</span>
+                      <span>{comTamanho(it.variant.product.name, it.variant.attributeValues[0]?.value)} ×{it.quantity}</span>
                       <span>{brl(it.unitPrice * it.quantity)}</span>
                     </li>
                   ))}

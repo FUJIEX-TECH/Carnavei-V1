@@ -4,9 +4,12 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { X, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { BRL } from "@/lib/products";
+import { DadosEmpresa } from "@/components/store/DadosEmpresa";
 import type { Product } from "@/lib/products";
 import "./storefront.css";
 import { TELAS_DA_HOME } from "@/lib/vitrine";
+import { isSobMedida } from "@/lib/sob-medida";
+import { fotoLeve } from "@/lib/foto-leve";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -44,12 +47,13 @@ function CartDrawer({
             <div className="cv-li" key={i}>
               <div className="cv-li-thumb">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={l.p.images[0]} alt={l.p.name} />
+                <img src={fotoLeve(l.p.images[0], "miniatura")} alt={l.p.name} />
               </div>
               <div className="cv-li-info">
                 <div className="cv-li-name">{l.p.name}</div>
                 <div className="cv-li-var">{l.p.category} / {l.size}</div>
                 <div className="cv-li-price">{BRL(l.p.price * l.qty)}</div>
+                {isSobMedida(l.p.details) && <div className="cv-li-medidas">Feito sob medida: você envia as medidas pelo WhatsApp depois da compra.</div>}
               </div>
               <div className="cv-li-end">
                 <button className="cv-li-qty" onClick={() => onQty(i)}>
@@ -91,6 +95,8 @@ export function StorefrontApp({
   const heroProducts = products.filter(p => !p.heroExclude).slice(0, TELAS_DA_HOME);
   const [activeIndex, setActiveIndex] = useState(0);
   const [cartOpen, setCartOpen] = useState(false);
+  const [soSale, setSoSale] = useState(false);
+  const temSale = products.some((p) => p.originalPrice);
   const [cart, setCart] = useState<CartLine[]>(
     initialCart.map((i) => ({ id: i.slug, size: i.size, qty: i.qty }))
   );
@@ -140,7 +146,9 @@ export function StorefrontApp({
   // Cart helpers — otimistas: atualiza UI imediatamente, persiste em background
   const cycleQty = (i: number) => {
     setCart((prev) => {
-      const next = prev.map((l, j) => j === i ? { ...l, qty: (l.qty % 5) + 1 } : l);
+      const { id, size } = prev[i];
+      const max = Math.min(5, products.find((p) => p.id === id)?.estoque?.[size] ?? 5);
+      const next = prev.map((l, j) => j === i ? { ...l, qty: l.qty >= max ? 1 : l.qty + 1 } : l);
       const line = next[i];
       fetch("/api/cart", {
         method: "PATCH",
@@ -181,7 +189,7 @@ export function StorefrontApp({
             {/* Full-bleed background */}
             <div className="cv-snap-bg">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.hero} alt={p.name} loading={i === 0 ? "eager" : "lazy"} style={p.heroPosition ? { objectPosition: p.heroPosition } : undefined} />
+              <img loading={i === 0 ? "eager" : "lazy"} src={fotoLeve(p.hero, "abertura")} alt={p.name} style={p.heroPosition ? { objectPosition: p.heroPosition } : undefined} />
               <div className="cv-hero-scrim" />
             </div>
 
@@ -193,7 +201,7 @@ export function StorefrontApp({
               <p className="cv-snap-eyebrow">{p.eyebrow}</p>
               <h2 className="cv-snap-name">{p.name}</h2>
               <p className="cv-snap-tagline">{p.tagline}</p>
-              <p className="cv-snap-price">{BRL(p.price)} <span className="cv-snap-pix">no Pix</span></p>
+              <p className="cv-snap-price">{p.originalPrice && <s>{BRL(p.originalPrice)}</s>} {BRL(p.price)} <span className="cv-snap-pix">no Pix</span></p>
               {installments[p.id] && (
                 <p className="cv-snap-installment">{installments[p.id]}</p>
               )}
@@ -222,11 +230,17 @@ export function StorefrontApp({
         >
           <div className="cv-grid-inner">
             <div className="cv-grid-header">
-              <p className="cv-grid-eyebrow">Coleção completa</p>
-              <h2 className="cv-grid-title">Todos os produtos</h2>
+              <p className="cv-grid-eyebrow">{soSale ? "Com desconto" : "Coleção completa"}</p>
+              <h2 className="cv-grid-title">{soSale ? "SALE" : "Todos os produtos"}</h2>
+              {temSale && (
+                <div className="cv-grid-abas">
+                  <button className={soSale ? "" : "active"} aria-pressed={!soSale} onClick={() => setSoSale(false)}>Todos</button>
+                  <button className={soSale ? "active" : ""} aria-pressed={soSale} onClick={() => setSoSale(true)}>SALE</button>
+                </div>
+              )}
             </div>
             <div className="cv-product-grid">
-              {products.map((p) => (
+              {(soSale ? products.filter((p) => p.originalPrice) : products).map((p) => (
                 <Link
                   key={p.id}
                   href={`/produto/${p.id}`}
@@ -234,16 +248,17 @@ export function StorefrontApp({
                 >
                   <div className="cv-card-frame">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.thumbnail ?? p.images[0]} alt={p.name} />
+                    <img loading="lazy" src={fotoLeve(p.thumbnail ?? p.images[0], "grade")} alt={p.name} />
                   </div>
                   <div className="cv-card-meta">
                     <p className="cv-card-eyebrow">{p.eyebrow}</p>
                     <p className="cv-card-name">{p.name}</p>
-                    <p className="cv-card-price">{BRL(p.price)}</p>
+                    <p className="cv-card-price">{p.originalPrice && <s>{BRL(p.originalPrice)}</s>} {BRL(p.price)}{p.estoque && Object.values(p.estoque).every((n) => n <= 0) && " ·\u00a0Esgotado"}</p>
                   </div>
                 </Link>
               ))}
             </div>
+            <DadosEmpresa />
           </div>
         </section>
 
@@ -307,11 +322,19 @@ export function StorefrontApp({
           </button>
         ))}
         <button
-          className={`cv-nav-all${activeIndex === heroProducts.length ? " active" : ""}`}
-          onClick={() => scrollToSection(heroProducts.length)}
+          className={`cv-nav-all${gridSection && !soSale ? " active" : ""}`}
+          onClick={() => { setSoSale(false); scrollToSection(heroProducts.length); }}
         >
           Todos os produtos
         </button>
+        {temSale && (
+          <button
+            className={gridSection && soSale ? "active" : ""}
+            onClick={() => { setSoSale(true); scrollToSection(heroProducts.length); }}
+          >
+            SALE
+          </button>
+        )}
       </nav>
 
       {/* ── Overlays ── */}

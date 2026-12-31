@@ -4,6 +4,8 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { validatePromo } from "@/lib/promo";
 import { quoteShipping } from "@/lib/melhor-envio";
+import { ajustaSacola } from "@/lib/estoque";
+import { aplicaDesconto } from "@/lib/desconto";
 
 type CheckoutBody = {
   shipping: {
@@ -36,6 +38,15 @@ export async function POST(req: Request) {
 
   if (!cart.length) {
     return NextResponse.json({ error: "Carrinho vazio" }, { status: 400 });
+  }
+
+  // A peça pode ter esgotado (SALE) ou saído da loja com o checkout já aberto.
+  const disponivel = await ajustaSacola(cart);
+  if (JSON.stringify(disponivel) !== JSON.stringify(cart)) {
+    return NextResponse.json(
+      { error: "Uma peça da sua sacola esgotou ou saiu da loja. Atualizamos a sacola: confira o resumo antes de pagar." },
+      { status: 409 }
+    );
   }
 
   const { shipping: shippingFromClient, address, promoCode } = (await req.json()) as CheckoutBody;
@@ -77,7 +88,7 @@ export async function POST(req: Request) {
     include: { variants: true },
   });
 
-  const items = cart.map((cartItem) => {
+  let items = cart.map((cartItem) => {
     const product = products.find((p) => p.slug === cartItem.slug)!;
     const variant = product.variants[0];
     return {
@@ -90,8 +101,8 @@ export async function POST(req: Request) {
   });
 
   // Cupom: re-valida no servidor (nunca confiar no cliente) e aplica o desconto
-  // sobre o subtotal de PRODUTOS (não no frete), reduzindo os unit_price
-  // proporcionalmente. discountCents é guardado no metadata para o webhook.
+  // sobre o subtotal de PRODUTOS (não no frete), repartido entre os itens
+  // (src/lib/desconto.ts). discountCents é guardado no metadata para o webhook.
   const subtotalProdutosCents = items.reduce(
     (s, it) => s + Math.round(it.unit_price * 100) * it.quantity,
     0
@@ -107,8 +118,7 @@ export async function POST(req: Request) {
       shipping = { ...shipping, price: 0 };
     } else if (result.ok && result.discountCents > 0) {
       appliedPromo = { code: result.code, discount: result.discountCents };
-      const fator = (subtotalProdutosCents - result.discountCents) / subtotalProdutosCents;
-      for (const it of items) it.unit_price = Math.round(it.unit_price * fator * 100) / 100;
+      items = aplicaDesconto(items, result.discountCents);
     }
   }
 
@@ -176,7 +186,11 @@ export async function POST(req: Request) {
       },
       notification_url: `${appUrl}/api/webhook/mercadopago`,
       metadata: {
-        cart: cart,
+        // Preço cobrado (centavos): o da loja pode mudar antes de a cliente pagar
+        cart: cart.map((i) => ({
+          ...i,
+          price: products.find((p) => p.slug === i.slug)!.variants[0].price,
+        })),
         address: address,
         shipping: shipping,
         promo: appliedPromo,

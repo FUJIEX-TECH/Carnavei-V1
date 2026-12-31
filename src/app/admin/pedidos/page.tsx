@@ -1,5 +1,6 @@
 import { auth, signOut } from "@/auth";
 import { db } from "@/lib/db";
+import { comTamanho } from "@/lib/utils";
 import { redirect } from "next/navigation";
 
 export const metadata = { title: "Pedidos · Admin Carnavei" };
@@ -27,7 +28,7 @@ export default async function AdminPedidosPage() {
     orderBy: { createdAt: "desc" },
     take: 200,
     include: {
-      items: { include: { variant: { include: { product: true } } } },
+      items: { include: { variant: { include: { product: true, attributeValues: true } } } },
     },
   });
 
@@ -93,10 +94,13 @@ export default async function AdminPedidosPage() {
                     <td className="px-4 py-3">
                       <p className="text-[var(--ink)]">{o.customerName}</p>
                       <p className="text-xs text-[var(--ink-faint)]">{o.customerEmail}</p>
+                      {o.customerPhone && (
+                        <p className="text-xs text-[var(--ink-faint)]">{o.customerPhone}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-[var(--ink-soft)]">
                       {o.items.map((it) => (
-                        <div key={it.id}>{it.variant.product.name} ×{it.quantity}</div>
+                        <div key={it.id}>{comTamanho(it.variant.product.name, it.variant.attributeValues[0]?.value)} ×{it.quantity}</div>
                       ))}
                     </td>
                     <td className="px-4 py-3">

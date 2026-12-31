@@ -11,7 +11,9 @@
 .pdp-shell {
   position: fixed;
   inset: 0;
-  animation: pdp-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* backwards, não both: com o fim preso, a sacola e a foto ampliada (position: fixed)
+     seguem a altura da página em vez da tela, e no celular o rodapé da sacola some */
+  animation: pdp-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   display: grid;
   grid-template-columns: 200px 1fr 80px;
   grid-template-rows: 1fr 48px;
@@ -74,6 +76,7 @@
   color: #2B2530;
   margin-bottom: 4px;
 }
+.pdp-price s { font-weight: 400; opacity: .7; }
 .pdp-price-pix {
   font-size: 11px;
   font-weight: 500;
@@ -144,6 +147,7 @@
   letter-spacing: 0.02em;
 }
 .pdp-add-btn:hover { background: #A6471A; }
+.pdp-add-btn:disabled { background: #C0B8B0; }
 
 .pdp-added {
   font-size: 11px;
@@ -154,6 +158,18 @@
   margin-bottom: 14px;
   animation: pdpFadeIn 200ms ease;
 }
+
+.pdp-sob-medida {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  border-left: 2px solid var(--terracotta);
+  padding-left: 10px;
+  margin: 0 0 18px;
+}
+
+/* No celular a barra do botão cobriria o aviso acima: ele vai dentro dela */
+.pdp-sob-medida-barra { display: none; }
 
 .pdp-shipping {
   font-size: 10.5px;
@@ -183,6 +199,31 @@
 .pdp-gallery-item img {
   width: 100%;
   height: auto;
+  display: block;
+  border-radius: 6px;
+}
+
+.pdp-video-wrap { position: relative; }
+.pdp-video-btn {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(43, 37, 48, 0.55);
+  cursor: pointer;
+}
+.pdp-video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
   display: block;
   border-radius: 6px;
 }
@@ -384,7 +425,11 @@
   cursor: none;
 }
 
+/* Duas versões da mesma foto, uma sobre a outra: a que chegar primeiro já aparece no tamanho certo */
+.pdp-lightbox-foto { display: grid; place-items: center; }
 .pdp-lightbox img {
+  grid-area: 1 / 1;
+  color: transparent; /* esconde o texto alternativo enquanto carrega */
   max-width: min(90vw, 820px);
   max-height: 90vh;
   object-fit: contain;
@@ -567,6 +612,13 @@
     object-fit: cover;
     display: block;
   }
+  .pdp-slide .pdp-video-wrap { height: 100%; }
+  .pdp-slide .pdp-video {
+    height: 100%;
+    object-position: bottom; /* em tela baixa corta em cima, nunca a peça */
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
   .pdp-slide--details {
     overflow-y: auto;
     background: #FBF8F4;
@@ -624,6 +676,15 @@
   .pdp-left .pdp-add-btn     { display: none; }
   .pdp-left .pdp-added       { display: none; }
   .pdp-left .pdp-shipping    { display: none; }
+  .pdp-sob-medida { display: none; }
+  .pdp-sob-medida-barra {
+    display: block;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--ink-soft);
+    margin: 0 0 8px;
+  }
   /* Pills de tamanho e qtde substituídas por dropdowns no mobile */
   .pdp-left .pdp-label       { display: none; }
   .pdp-left .pdp-sizes       { display: none; }

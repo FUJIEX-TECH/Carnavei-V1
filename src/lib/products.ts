@@ -3,6 +3,7 @@ export type Product = {
   name: string;
   category: string;
   price: number;
+  originalPrice?: number; // só em peça do SALE
   eyebrow: string;
   tagline: string;
   hero: string;
@@ -14,6 +15,7 @@ export type Product = {
   details: string;
   sizes: string[];
   soldOutSizes: string[];
+  estoque?: Record<string, number>; // unidades por tamanho, só em peça limitada
 };
 
 export const BRL = (n: number) =>

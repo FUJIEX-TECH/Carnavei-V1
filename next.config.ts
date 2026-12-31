@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // 85: fotos do site, ver src/lib/foto-leve.ts. 75: logo do checkout e links já compartilhados
+  images: { qualities: [75, 85] },
   // `node_modules` é um symlink para `node_modules.nosync` (mantido fora da
   // sincronização do iCloud). Sem fixar a raiz, o Turbopack tenta inferi-la
   // pelo symlink e falha ("couldn't find next/package.json"). Fixar resolve.

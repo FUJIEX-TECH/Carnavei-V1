@@ -38,7 +38,7 @@ export default async function Page() {
   return (
     <StorefrontApp
       products={products}
-      initialCart={session.cart ?? []}
+      initialCart={(session.cart ?? []).filter((i) => products.some((p) => p.id === i.slug))}
       user={user}
       installments={installments}
     />

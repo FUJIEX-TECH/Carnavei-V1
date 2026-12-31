@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { Fragment, useState, useRef, useEffect } from "react";
 import { Check, X, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { BRL, maxInstallments } from "@/lib/products";
 import type { Product } from "@/lib/products";
 import { ProductDetailsSection } from "@/components/store/ProductDetailsSection";
 import { CartDrawer } from "@/components/store/CartDrawer";
+import { ProductVideo } from "@/components/store/ProductVideo";
+import { prazoProducao } from "@/lib/prazos";
+import { isSobMedida } from "@/lib/sob-medida";
+import { fotoLeve } from "@/lib/foto-leve";
+import { videoDoProduto } from "@/lib/videos";
 import "../produto.css";
 
 export function ProductPageClient({
@@ -18,8 +23,21 @@ export function ProductPageClient({
   others: Product[];
   installment?: string | null;
 }) {
-  const [size, setSize] = useState(product.sizes[0] ?? "");
-  const [qty, setQty] = useState(1);
+  const sobMedida = isSobMedida(product.details);
+  const video = videoDoProduto(product.id);
+  const slides = product.images.length + (video ? 1 : 0) + 1; // fotos, vídeo e detalhes
+  // Peça com estoque limitado já está pronta: não tem prazo de produção
+  const prazo = product.estoque ? null : prazoProducao(product.category, sobMedida);
+  // Estoque só vem preenchido em peça limitada; nas outras não há limite
+  const unidades = (s: string) => product.estoque?.[s] ?? Infinity;
+  const comEstoque = product.sizes.filter((s) => unidades(s) > 0);
+  const [size, setSize] = useState(
+    comEstoque.includes("M") ? "M" : comEstoque[0] ?? product.sizes[0] ?? ""
+  );
+  const [qtyEscolhida, setQty] = useState(1);
+  const esgotado = unidades(size) <= 0;
+  const quantidades = [1, 2, 3, 4, 5].filter((n) => n === 1 || n <= unidades(size));
+  const qty = Math.min(qtyEscolhida, quantidades.length);
   const [added, setAdded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartReload, setCartReload] = useState(0);
@@ -43,15 +61,34 @@ export function ProductPageClient({
     return () => window.removeEventListener("keydown", handler);
   }, [lightboxIdx, product]);
 
-  const scrollToDetails = () =>
-    detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Desliga o acerto de posição do botão Detalhes; também na troca de peça e ao sair da página
+  const soltarDetalhes = useRef<(() => void) | null>(null);
+  useEffect(() => () => soltarDetalhes.current?.(), [product.id]);
+
+  const scrollToDetails = () => {
+    soltarDetalhes.current?.();
+    const el = detailsRef.current;
+    if (!el?.parentElement) return;
+    // Foto mais alta que 4:5 empurra os detalhes quando chega, às vezes bem depois do salto: a cada
+    // mudança de altura acerta de novo, até a cliente mexer na página. Observar já faz a primeira rolagem.
+    const alturas = new ResizeObserver(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
+    for (const item of el.parentElement.children) alturas.observe(item);
+    const gestos = new AbortController();
+    const soltar = () => {
+      alturas.disconnect();
+      gestos.abort();
+    };
+    soltarDetalhes.current = soltar;
+    for (const gesto of ["wheel", "touchstart", "pointerdown", "keydown"])
+      window.addEventListener(gesto, soltar, { passive: true, signal: gestos.signal });
+  };
 
   const scrollToDetailsSlide = () => {
     const el = carouselRef.current;
     if (!el) return;
     requestAnimationFrame(() => {
       const w = el.clientWidth || el.getBoundingClientRect().width;
-      if (w) el.scrollLeft = product.images.length * w;
+      if (w) el.scrollLeft = (slides - 1) * w;
     });
   };
 
@@ -139,23 +176,31 @@ export function ProductPageClient({
       <div className="pdp-carousel-wrap">
         <div className="pdp-carousel" ref={carouselRef}>
           {product.images.map((src, i) => (
-            <div key={i} className="pdp-slide pdp-slide--img">
-              <button
-                className="pdp-slide-btn"
-                onClick={() => setLightboxIdx(i)}
-                aria-label={`Ampliar foto ${i + 1} de ${product.name}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={`${product.name} ${i + 1}`} />
-              </button>
-            </div>
+            <Fragment key={i}>
+              <div className="pdp-slide pdp-slide--img">
+                <button
+                  className="pdp-slide-btn"
+                  onClick={() => setLightboxIdx(i)}
+                  aria-label={`Ampliar foto ${i + 1} de ${product.name}`}
+                >
+                  {/* A foto seguinte já vem carregada, pra não aparecer vazia quando a cliente passa */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img loading={i <= slideIdx + 1 ? "eager" : "lazy"} src={fotoLeve(src, "pagina")} alt={`${product.name} ${i + 1}`} />
+                </button>
+              </div>
+              {i === 0 && video && (
+                <div className="pdp-slide">
+                  <ProductVideo video={video} name={product.name} />
+                </div>
+              )}
+            </Fragment>
           ))}
           <div className="pdp-slide pdp-slide--details">
             <ProductDetailsSection product={product} />
           </div>
         </div>
         <div className="pdp-carousel-counter">
-          {slideIdx + 1} / {product.images.length + 1}
+          {slideIdx + 1} / {slides}
         </div>
       </div>
 
@@ -171,7 +216,7 @@ export function ProductPageClient({
           </button>
         </div>
         <h1 className="pdp-name">{product.name}</h1>
-        <p className="pdp-price">{BRL(product.price)} <span className="pdp-price-pix">no Pix</span></p>
+        <p className="pdp-price">{product.originalPrice && <s>{BRL(product.originalPrice)}</s>} {BRL(product.price)} <span className="pdp-price-pix">no Pix</span></p>
         <p className="pdp-installment">
           {installment ?? `ou até ${maxInstallments(product.price)}× no cartão`}
         </p>
@@ -194,7 +239,7 @@ export function ProductPageClient({
 
         <p className="pdp-label">Quantidade</p>
         <div className="pdp-sizes">
-          {[1, 2, 3, 4, 5].map((n) => (
+          {quantidades.map((n) => (
             <button
               key={n}
               className={`pdp-size-btn${n === qty ? " active" : ""}`}
@@ -230,15 +275,22 @@ export function ProductPageClient({
               value={qty}
               onChange={(e) => setQty(Number(e.target.value))}
             >
-              {[1, 2, 3, 4, 5].map((n) => (
+              {quantidades.map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
             </select>
           </div>
         </div>
 
-        <button className="pdp-add-btn" onClick={handleAdd}>
-          Adicionar à sacola
+        {sobMedida && (
+          <p className="pdp-sob-medida">
+            <strong>Feito sob medida pra você.</strong> {product.sizes.length > 1 && "Escolha o tamanho mais próximo. "}Depois
+            da compra, você passa suas medidas pelo WhatsApp.
+          </p>
+        )}
+
+        <button className="pdp-add-btn" onClick={handleAdd} disabled={esgotado}>
+          {esgotado ? "Esgotado" : "Adicionar à sacola"}
         </button>
 
         {added && (
@@ -248,6 +300,7 @@ export function ProductPageClient({
         )}
 
         <p className="pdp-shipping">
+          {prazo && <>{prazo}<br /></>}
           Entrega em todo o Brasil
         </p>
       </aside>
@@ -255,15 +308,22 @@ export function ProductPageClient({
       {/* ── Galeria central (desktop) ── */}
       <main className="pdp-gallery">
         {product.images.map((src, i) => (
-          <div
-            key={i}
-            className="pdp-gallery-item pdp-gallery-item--clickable"
-            onClick={() => setLightboxIdx(i)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={`${product.name} ${i + 1}`} />
-            <span className="pdp-gallery-expand" aria-hidden>⤢</span>
-          </div>
+          <Fragment key={i}>
+            <div
+              className="pdp-gallery-item pdp-gallery-item--clickable"
+              onClick={() => setLightboxIdx(i)}
+            >
+              {/* width e height só guardam o lugar até a foto chegar; depois vale a proporção dela */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img loading={i === 0 ? "eager" : "lazy"} width={1200} height={1500} src={fotoLeve(src, "pagina")} alt={`${product.name} ${i + 1}`} />
+              <span className="pdp-gallery-expand" aria-hidden>⤢</span>
+            </div>
+            {i === 0 && video && (
+              <div className="pdp-gallery-item">
+                <ProductVideo video={video} name={product.name} />
+              </div>
+            )}
+          </Fragment>
         ))}
         <ProductDetailsSection product={product} ref={detailsRef} />
       </main>
@@ -273,7 +333,7 @@ export function ProductPageClient({
         {others.map((p) => (
           <Link key={p.id} href={`/produto/${p.id}`} className="pdp-other-link">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.images[0]} alt={p.name} />
+            <img loading="lazy" src={fotoLeve(p.thumbnail ?? p.images[0], "miniatura")} alt={p.name} />
             <span className="pdp-other-label">{p.name}</span>
           </Link>
         ))}
@@ -284,8 +344,14 @@ export function ProductPageClient({
         <button className="pdp-details-trigger" onClick={scrollToDetails}>
           Detalhes ↓
         </button>
-        <button className="pdp-add-btn pdp-details-cta" onClick={handleAdd}>
-          Adicionar à sacola
+        {sobMedida && (
+          <p className="pdp-sob-medida-barra">
+            <strong>Feito sob medida.</strong> {product.sizes.length > 1 && "Escolha o tamanho mais próximo. "}Depois da compra,
+            você passa suas medidas pelo WhatsApp.
+          </p>
+        )}
+        <button className="pdp-add-btn pdp-details-cta" onClick={handleAdd} disabled={esgotado}>
+          {esgotado ? "Esgotado" : "Adicionar à sacola"}
         </button>
         {added && (
           <div className="pdp-added pdp-details-added">
@@ -305,12 +371,14 @@ export function ProductPageClient({
               <ChevronLeft size={28} />
             </button>
           )}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={product.images[lightboxIdx]}
-            alt={`${product.name} ${lightboxIdx + 1}`}
-            onClick={(e) => e.stopPropagation()}
-          />
+          {/* Aqui vai o arquivo original, sem reduzir: é onde a cliente olha o detalhe. A versão leve
+              fica por trás, no mesmo lugar, enquanto ele chega; a key evita mostrar a foto anterior. */}
+          <div key={lightboxIdx} className="pdp-lightbox-foto" onClick={(e) => e.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={fotoLeve(product.images[lightboxIdx], "pagina")} alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={product.images[lightboxIdx]} alt={`${product.name} ${lightboxIdx + 1}`} />
+          </div>
           {lightboxIdx < product.images.length - 1 && (
             <button
               className="pdp-lightbox-nav pdp-lightbox-next"

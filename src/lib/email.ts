@@ -5,7 +5,17 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 // Remetente: troca para um domínio verificado (ex: "Carnavei <pedidos@carnavei.com>")
 // quando o domínio existir. onboarding@resend.dev só entrega pro e-mail da conta Resend.
 const FROM = process.env.EMAIL_FROM || "Carnavei <onboarding@resend.dev>";
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "";
+
+// Quem recebe o aviso de venda: ADMIN_NOTIFICATION_EMAILS (separados por vírgula) ou, se vazia, ADMIN_EMAIL.
+const listaDeEmails = (v = "") => [...new Set(v.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean))];
+const avisados = listaDeEmails(process.env.ADMIN_NOTIFICATION_EMAILS);
+const EMAILS_DA_LOJA = avisados.length ? avisados : listaDeEmails(process.env.ADMIN_EMAIL);
+
+// O Resend devolve o erro em vez de lançar. No log não vai nome, e-mail nem a mensagem do erro, que pode citar o endereço.
+function registraFalha<T extends { error: { name: string; statusCode: number | null } | null }>(envio: T, qual: string, orderRef = "") {
+  if (envio.error) console.error(`[${qual}] não enviado`, orderRef, envio.error.name, envio.error.statusCode);
+  return envio;
+}
 
 const BRAND = {
   paper: "#FBF8F4",
@@ -68,21 +78,58 @@ export async function sendWelcomeEmail(to: string, name: string, setPasswordUrl:
       Você também pode entrar com o Google usando este mesmo e-mail. Se preferir
       não criar conta agora, sem problemas — seus pedidos ficam guardados.
     </p>`);
-  return resend.emails.send({ from: FROM, to, subject: "Sua conta na Carnavei está pronta 💛", html });
+  return registraFalha(await resend.emails.send({ from: FROM, to, subject: "Sua conta na Carnavei está pronta 💛", html }), "boas-vindas");
 }
 
 // ── Confirmação de pedido (cliente) ───────────────────────────────────
 type OrderEmailData = {
   customerName: string;
   customerEmail: string;
+  customerPhone: string;
   items: { name: string; qty: number; unitPrice: number }[];
   subtotal: number;
+  discount: number;
   shippingPrice: number;
   total: number;
   shippingService: string;
   address: { street: string; number: string; complement?: string; district: string; city: string; state: string; cep: string };
   orderRef: string;
+  // Só quando há peça sob medida no pedido (ver src/lib/medidas.ts). Vai no e-mail da cliente e no da loja
+  medidas?: { pecas: string[]; campos: string[]; precisa: string; link: string | null } | null;
+  // Só no aviso da loja: peças do SALE pagas depois de esgotar
+  semEstoque?: string[];
 };
+
+// Telefone digitado no checkout, com link pro WhatsApp da cliente.
+function linkTelefone(phone: string) {
+  const texto = phone.replace(/[^\d()+\-\s]/g, "").trim();
+  const digitos = texto.replace(/\D/g, "");
+  if (!digitos) return "não informado";
+  const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
+  return `<a href="https://wa.me/${numero}" style="color:${BRAND.terracotta};">${texto}</a>`;
+}
+
+function blocoMedidas(medidas: OrderEmailData["medidas"]) {
+  if (!medidas) return "";
+  return `
+    <div style="margin:0 0 24px;padding:20px;border:1px solid ${BRAND.terracotta};border-radius:12px;">
+      <p style="margin:0 0 8px;font-size:16px;font-weight:700;">Falta só passar suas medidas</p>
+      ${medidas.pecas.map((p) => `<p style="margin:0 0 4px;font-size:14px;font-weight:600;">${p}</p>`).join("")}
+      <p style="margin:8px 0 16px;color:${BRAND.inkSoft};font-size:14px;line-height:1.6;">
+        Sua peça é feita sob medida. Pra começar, a gente precisa ${medidas.precisa}.
+        Se você já enviou, pode ignorar.
+      </p>
+      ${medidas.link ? `<p style="margin:0 0 12px;">${btn(medidas.link, "Passar minhas medidas")}</p>` : ""}
+      <p style="margin:0;color:${BRAND.inkSoft};font-size:13px;line-height:1.6;">
+        ${medidas.link ? "Se preferir esperar, a" : "A"} gente te chama no WhatsApp que você informou na compra.
+      </p>
+    </div>`;
+}
+
+const linhaDesconto = (discount: number) =>
+  discount > 0
+    ? `<tr><td style="padding:4px 0;font-size:14px;color:${BRAND.inkSoft};">Desconto</td><td style="padding:4px 0;font-size:14px;text-align:right;color:${BRAND.inkSoft};">- ${brl(discount)}</td></tr>`
+    : "";
 
 function itemsRows(items: OrderEmailData["items"]) {
   return items
@@ -101,10 +148,12 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
     <p style="margin:0 0 20px;color:${BRAND.inkSoft};font-size:15px;line-height:1.6;">
       Obrigada pela sua compra, ${data.customerName.split(" ")[0]}. Recebemos seu pagamento e já vamos preparar seu pedido <strong>#${data.orderRef}</strong>.
     </p>
+    ${blocoMedidas(data.medidas)}
     <table role="presentation" width="100%" style="border-top:1px solid ${BRAND.line};margin-bottom:8px;">
       ${itemsRows(data.items)}
     </table>
     <table role="presentation" width="100%" style="border-top:1px solid ${BRAND.line};padding-top:8px;">
+      ${linhaDesconto(data.discount)}
       <tr><td style="padding:4px 0;font-size:14px;color:${BRAND.inkSoft};">Frete (${data.shippingService})</td><td style="padding:4px 0;font-size:14px;text-align:right;color:${BRAND.inkSoft};">${brl(data.shippingPrice)}</td></tr>
       <tr><td style="padding:4px 0;font-size:16px;font-weight:700;">Total</td><td style="padding:4px 0;font-size:16px;font-weight:700;text-align:right;">${brl(data.total)}</td></tr>
     </table>
@@ -113,20 +162,34 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
       ${a.street}, ${a.number}${a.complement ? " · " + a.complement : ""}<br>
       ${a.district} · ${a.city}/${a.state} · CEP ${a.cep}
     </p>`);
-  return resend.emails.send({ from: FROM, to: data.customerEmail, subject: `Pedido confirmado #${data.orderRef} · Carnavei`, html });
+  const envio = await resend.emails.send({ from: FROM, to: data.customerEmail, subject: `Pedido confirmado #${data.orderRef} · Carnavei`, html });
+  return registraFalha(envio, "confirmacao-pedido", data.orderRef);
 }
 
 // ── Novo pedido (admin) ───────────────────────────────────────────────
 export async function sendAdminOrderEmail(data: OrderEmailData) {
-  if (!ADMIN_EMAIL) return; // sem admin configurado, não envia
+  if (!EMAILS_DA_LOJA.length) return; // sem admin configurado, não envia
   const html = shell(`
     <h1 style="margin:0 0 8px;font-size:20px;">Novo pedido #${data.orderRef}</h1>
+    ${data.semEstoque?.length ? `<p style="margin:0 0 16px;padding:16px;border:1px solid ${BRAND.terracotta};border-radius:12px;font-size:14px;line-height:1.6;"><strong>Atenção: vendida além do estoque.</strong> ${data.semEstoque.join(", ")}. Confira se você ainda tem a peça antes de postar. Se não tiver, fale com a cliente e devolva o valor.</p>` : ""}
     <p style="margin:0 0 16px;color:${BRAND.inkSoft};font-size:14px;">
-      ${data.customerName} · ${data.customerEmail}
+      ${data.customerName} · ${data.customerEmail}<br>
+      WhatsApp: ${linkTelefone(data.customerPhone)}
     </p>
+    ${data.medidas ? `<p style="margin:0 0 16px;padding:16px;border:1px solid ${BRAND.terracotta};border-radius:12px;font-size:14px;line-height:1.6;"><strong>Sob medida:</strong> ${data.medidas.pecas.join("; ")}. As medidas chegam pelo WhatsApp da loja. Se não chegarem, chame a cliente: ${linkTelefone(data.customerPhone)}. Medidas pedidas: ${data.medidas.campos.join(", ").toLowerCase()}.</p>` : ""}
     <table role="presentation" width="100%" style="border-top:1px solid ${BRAND.line};margin-bottom:8px;">
       ${itemsRows(data.items)}
+      ${linhaDesconto(data.discount)}
     </table>
     <p style="margin:8px 0 0;font-size:16px;font-weight:700;">Total: ${brl(data.total)} <span style="font-weight:400;color:${BRAND.inkSoft};font-size:13px;">(frete ${data.shippingService}: ${brl(data.shippingPrice)})</span></p>`);
-  return resend.emails.send({ from: FROM, to: ADMIN_EMAIL, subject: `🛍️ Novo pedido #${data.orderRef} — ${brl(data.total)}`, html });
+  const subject = `🛍️ Novo pedido #${data.orderRef} — ${brl(data.total)}`;
+  // Um e-mail por pessoa, numa chamada só. "permissive": endereço inválido é recusado sozinho, os outros recebem.
+  const envio = await resend.batch.send(
+    EMAILS_DA_LOJA.map((to) => ({ from: FROM, to, subject, html })),
+    { batchValidation: "permissive" }
+  );
+  registraFalha(envio, "aviso-venda", data.orderRef);
+  // No log vai a posição na lista, sem o endereço.
+  for (const e of envio.data?.errors ?? []) console.error(`[aviso-venda] recusado o ${e.index + 1}º e-mail da lista`, data.orderRef);
+  return envio;
 }

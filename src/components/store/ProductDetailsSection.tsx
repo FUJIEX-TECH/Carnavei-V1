@@ -2,6 +2,9 @@
 
 import { forwardRef } from "react";
 import type { Product } from "@/lib/products";
+import { DadosEmpresa } from "@/components/store/DadosEmpresa";
+import { prazoProducao } from "@/lib/prazos";
+import { isSobMedida } from "@/lib/sob-medida";
 
 const SHIPPING_ITEMS = [
   "Entrega em todo o Brasil",
@@ -13,6 +16,10 @@ const SHIPPING_ITEMS = [
 export const ProductDetailsSection = forwardRef<HTMLElement, { product: Product }>(
   function ProductDetailsSection({ product }, ref) {
     const detailItems = product.details.split(" · ").map((s) => s.trim());
+    const prazo = product.estoque
+      ? null
+      : prazoProducao(product.category, isSobMedida(product.details));
+    const shippingItems = prazo ? [prazo, ...SHIPPING_ITEMS] : SHIPPING_ITEMS;
 
     return (
       <section className="pdp-info-section" ref={ref}>
@@ -40,12 +47,14 @@ export const ProductDetailsSection = forwardRef<HTMLElement, { product: Product 
           <div className="pdp-info-col">
             <p className="pdp-info-label">Envio &amp; entrega</p>
             <ul className="pdp-info-list">
-              {SHIPPING_ITEMS.map((line, i) => (
+              {shippingItems.map((line, i) => (
                 <li key={i}>{line}</li>
               ))}
             </ul>
           </div>
         </div>
+
+        <DadosEmpresa />
       </section>
     );
   }
