@@ -1,7 +1,7 @@
 // Diz em qual banco um script de cadastro vai mexer.
-// Trava dos scripts da Coleção 2027: só aceita o banco de teste, o mesmo das cópias locais.
+// Os update-*.ts só aceitam o banco de teste, o mesmo das cópias locais (urlDoBancoDeTeste).
+// Os que também vão pra loja no ar usam lerOpcoes, que exige --loja-no-ar pra gravar lá.
 // Aqui fica só um código do endereço (sha256 de servidor + nome do banco), nunca a URL.
-// Não acrescente a loja no ar: esses scripts têm peças com dados provisórios.
 import { createHash } from "crypto";
 
 const CODIGO_TESTE = "1abba0df52209cdb";
@@ -31,12 +31,36 @@ export function urlDoBancoDeTeste(): string {
   return url;
 }
 
-// Pro cadastro que também vai pra loja no ar (add-carnaval-2027.ts): aceita outro banco e diz qual é.
-export function bancoDeDestino(): { url: string; teste: boolean } {
+// Pros scripts que também vão pra loja no ar: aceita outro banco e diz qual é.
+export function bancoDeDestino(): { url: string; teste: boolean; codigo: string } {
   const { url, codigo, desvio, completa, teste } = lerDestino();
   if (desvio || !completa) {
     throw new Error(`DATABASE_URL com porta ou parâmetro que pode desviar a conexão, ou sem servidor e banco (código ${codigo}). Nada foi feito`);
   }
   console.log(`Destino: ${teste ? "banco de teste" : "OUTRO BANCO, não é o de teste"} (código ${codigo})`);
-  return { url, teste };
+  return { url, teste, codigo };
+}
+
+// Destino e opções da linha de comando. Opção escrita errada para tudo, em vez de ser ignorada.
+export function lerOpcoes(args: string[], extras: string[] = []) {
+  const estranha = args.find((a) => !["--aplicar", "--loja-no-ar", ...extras].includes(a));
+  if (estranha) throw new Error(`opção desconhecida: ${estranha}. Nada foi feito`);
+
+  const destino = bancoDeDestino();
+  const aplicar = args.includes("--aplicar");
+  const comPendencias = args.includes("--com-pendencias");
+  const lojaNoAr = args.includes("--loja-no-ar");
+  if (comPendencias && !destino.teste) throw new Error("--com-pendencias só vale no banco de teste. Nada foi feito");
+  if (aplicar && !destino.teste && !lojaNoAr) throw new Error("fora do banco de teste, --aplicar pede também --loja-no-ar. Nada foi feito");
+  if (lojaNoAr && destino.teste) throw new Error("--loja-no-ar foi pedido, mas o destino é o banco de teste. Nada foi feito");
+  return { ...destino, aplicar, comPendencias };
+}
+
+// Só a mensagem, sem o endereço do banco, que o erro de conexão traz
+export function mostrarErro(e: unknown) {
+  const url = process.env.DATABASE_URL ?? "";
+  const servidor = URL.canParse(url) && new URL(url).hostname;
+  const mensagem = String((e as Error)?.message ?? e);
+  console.error(servidor ? mensagem.replaceAll(servidor, "[servidor]") : mensagem);
+  process.exit(1);
 }

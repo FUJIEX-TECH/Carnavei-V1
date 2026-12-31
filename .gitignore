@@ -49,3 +49,6 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# status dos itens antes de prisma/remove-product.ts, pra desfazer
+/prisma/status-antes

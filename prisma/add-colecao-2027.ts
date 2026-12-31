@@ -1,10 +1,13 @@
 // Cadastra o resto da Coleção 2027. Não apaga nem altera nada que já existe.
 //
 //   npx tsx prisma/add-colecao-2027.ts                              só mostra o que faria
-//   npx tsx prisma/add-colecao-2027.ts --aplicar                    cadastra as que não têm pendência
-//   npx tsx prisma/add-colecao-2027.ts --aplicar --com-pendencias   cadastra todas
+//   npx tsx prisma/add-colecao-2027.ts --aplicar                    cadastra no banco de teste as que não têm pendência
+//   npx tsx prisma/add-colecao-2027.ts --aplicar --com-pendencias   cadastra todas (só no banco de teste)
+//   npx tsx prisma/add-colecao-2027.ts --aplicar --loja-no-ar       cadastra na loja no ar as que não têm pendência
 //
-// Só roda no banco de teste (ver banco-teste.ts) e recusa se houver pedido. Grava tudo ou nada.
+// O destino é o DATABASE_URL; a primeira linha diz se é o banco de teste ou outro (ver banco-teste.ts).
+// Grava tudo ou nada. No banco de teste, recusa se houver pedido.
+// Na loja no ar: código e fotos (public/images) publicados e backup do banco antes, e simular antes de aplicar.
 // "pendente" lista o que ainda é provisório. Resolveu com a Carnavei: corrija o valor e tire da lista.
 // "stock" não limita a venda (só o SALE limita, ver src/lib/sale.ts): serve pra não aparecer esgotada.
 // Fotos: as que existirem em public/images (ver fotos.ts).
@@ -12,17 +15,12 @@ import { config } from "dotenv";
 import { resolve } from "path";
 config({ path: resolve(process.cwd(), ".env") });
 
-import { neonConfig } from "@neondatabase/serverless";
-import { PrismaNeon } from "@prisma/adapter-neon";
-import { PrismaClient } from "../src/generated/prisma/client";
 import { prazoProducao } from "../src/lib/prazos";
 import { estoqueLimitado } from "../src/lib/sale";
 import { SOB_MEDIDA } from "../src/lib/sob-medida";
-import { urlDoBancoDeTeste } from "./banco-teste";
+import { lerOpcoes, mostrarErro } from "./banco-teste";
+import { cadastrar } from "./cadastro";
 import { fotos } from "./fotos";
-import ws from "ws";
-
-neonConfig.webSocketConstructor = ws;
 
 type Peca = {
   slug: string;
@@ -197,93 +195,29 @@ const produtos: Peca[] = [
 ];
 
 async function main() {
-  const url = urlDoBancoDeTeste();
-  const aplicar = process.argv.includes("--aplicar");
-  const comPendencias = process.argv.includes("--com-pendencias");
+  const opcoes = lerOpcoes(process.argv.slice(2), ["--com-pendencias"]);
+  const { aplicar, comPendencias } = opcoes;
 
   // Confere tudo antes de gravar. No SALE a peça venderia com limite; sem a foto, a página
   // abriria quebrada (na simulação só aparece "sem foto").
   const itens = produtos.map((p) => {
     if (estoqueLimitado(p.slug)) throw new Error(`${p.slug} está com estoque limitado em src/lib/sale.ts`);
     if (!prazoProducao(p.category)) throw new Error(`${p.category} está sem prazo em src/lib/prazos.ts`);
-    return { ...p, ...fotos(p.slug) };
+    const { images, thumbnail } = fotos(p.slug);
+    const numFotos = images.length ? `${images.length} foto(s)` : "sem foto";
+    return {
+      ...p,
+      images,
+      thumbnail,
+      eyebrow: "Carnaval 2027",
+      estoque: Object.fromEntries(p.sizes.map((size) => [size, p.stock])),
+      rotulo: `${p.name} (R$ ${(p.price / 100).toFixed(2)}, ${p.sizes.join("/")}, ${p.weight} g, ${numFotos})`,
+    };
   });
   const semFoto = itens.filter((p) => !p.images.length && (comPendencias || !p.pendente.length));
   if (aplicar && semFoto.length) throw new Error(`faltam fotos: ${semFoto.map((p) => p.slug).join(", ")}`);
 
-  const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: url }) } as never);
-  try {
-    const pedidos = await prisma.order.count();
-    if (pedidos) throw new Error(`há ${pedidos} pedido(s) no banco: nada foi gravado`);
-
-    const novas: { p: (typeof itens)[number]; rotulo: string }[] = [];
-    for (const p of itens) {
-      const numFotos = p.images.length ? `${p.images.length} foto(s)` : "sem foto";
-      const rotulo = `${p.name} (R$ ${(p.price / 100).toFixed(2)}, ${p.sizes.join("/")}, ${p.weight} g, ${numFotos})`;
-      if (await prisma.product.findUnique({ where: { slug: p.slug } })) {
-        console.log(`  já existe, pulando: ${rotulo}`);
-        continue;
-      }
-      if (p.pendente.length) console.log(`  a confirmar em ${p.name}: ${p.pendente.join(", ")}`);
-      if (p.pendente.length && !comPendencias) {
-        console.log(`  não cadastrado: ${rotulo}`);
-        continue;
-      }
-      if (!aplicar) {
-        console.log(`  cadastraria: ${rotulo}`);
-        continue;
-      }
-      novas.push({ p, rotulo });
-    }
-    if (!novas.length) return;
-
-    await prisma.$transaction(async (tx) => {
-      if (await tx.order.count()) throw new Error("entrou pedido agora: nada foi gravado");
-      for (const { p } of novas) {
-        const product = await tx.product.create({
-          data: {
-            slug: p.slug,
-            name: p.name,
-            category: p.category,
-            eyebrow: "Carnaval 2027",
-            tagline: p.tagline,
-            blurb: p.blurb,
-            details: p.details,
-            hero: p.hero,
-            heroExclude: true,
-            thumbnail: p.thumbnail,
-            images: p.images,
-            status: "ACTIVE",
-          },
-        });
-        const attribute = await tx.productAttribute.create({
-          data: { name: "Tamanho", productId: product.id },
-        });
-        for (const size of p.sizes) {
-          const value = await tx.attributeValue.create({
-            data: { value: size, attributeId: attribute.id },
-          });
-          await tx.productVariant.create({
-            data: {
-              sku: `${p.slug}-${size === "Único" ? "unico" : size.toLowerCase()}`,
-              price: p.price,
-              stock: p.stock,
-              images: [],
-              weight: p.weight,
-              width: p.width,
-              height: p.height,
-              length: p.length,
-              productId: product.id,
-              attributeValues: { connect: { id: value.id } },
-            },
-          });
-        }
-      }
-    }, { maxWait: 10000, timeout: 120000 });
-    for (const { rotulo } of novas) console.log(`  cadastrado: ${rotulo}`);
-  } finally {
-    await prisma.$disconnect();
-  }
+  await cadastrar(itens, opcoes);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch(mostrarErro);

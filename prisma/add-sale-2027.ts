@@ -1,10 +1,13 @@
 // Cadastra as peças do SALE, mais o Brinco Abre Alas (saiu do SALE, preço normal). Não apaga nem altera nada que já existe.
 //
 //   npx tsx prisma/add-sale-2027.ts                              só mostra o que faria
-//   npx tsx prisma/add-sale-2027.ts --aplicar                    cadastra as que não têm pendência
-//   npx tsx prisma/add-sale-2027.ts --aplicar --com-pendencias   cadastra todas
+//   npx tsx prisma/add-sale-2027.ts --aplicar                    cadastra no banco de teste as que não têm pendência
+//   npx tsx prisma/add-sale-2027.ts --aplicar --com-pendencias   cadastra todas (só no banco de teste)
+//   npx tsx prisma/add-sale-2027.ts --aplicar --loja-no-ar       cadastra na loja no ar as que não têm pendência
 //
-// Só roda no banco de teste (ver banco-teste.ts) e recusa se houver pedido. Grava tudo ou nada.
+// O destino é o DATABASE_URL; a primeira linha diz se é o banco de teste ou outro (ver banco-teste.ts).
+// Grava tudo ou nada. No banco de teste, recusa se houver pedido.
+// Na loja no ar: código e fotos (public/images) publicados e backup do banco antes, e simular antes de aplicar.
 // "price" é o preço cobrado, em centavos. O preço original fica em src/lib/sale.ts, e é estar
 // naquela lista que limita a venda ao estoque (menos as de REFAZ_RAPIDO, que vendem sem limite):
 // publique o código antes de cadastrar na loja no ar.
@@ -15,15 +18,10 @@ import { existsSync } from "fs";
 import { resolve } from "path";
 config({ path: resolve(process.cwd(), ".env") });
 
-import { neonConfig } from "@neondatabase/serverless";
-import { PrismaNeon } from "@prisma/adapter-neon";
-import { PrismaClient } from "../src/generated/prisma/client";
 import { PRECO_ORIGINAL, REFAZ_RAPIDO, estoqueLimitado } from "../src/lib/sale";
-import { urlDoBancoDeTeste } from "./banco-teste";
+import { lerOpcoes, mostrarErro } from "./banco-teste";
+import { cadastrar } from "./cadastro";
 import { acharFoto } from "./fotos";
-import ws from "ws";
-
-neonConfig.webSocketConstructor = ws;
 
 type Peca = {
   slug: string;
@@ -264,9 +262,8 @@ const produtos = [
 const emReais = (centavos: number) => `R$ ${(centavos / 100).toFixed(2)}`;
 
 async function main() {
-  const url = urlDoBancoDeTeste();
-  const aplicar = process.argv.includes("--aplicar");
-  const comPendencias = process.argv.includes("--com-pendencias");
+  const opcoes = lerOpcoes(process.argv.slice(2), ["--com-pendencias"]);
+  const { aplicar, comPendencias } = opcoes;
 
   // Confere tudo antes de gravar. Fora de sale.ts a peça venderia sem limite de estoque;
   // sem a foto, a página abriria quebrada.
@@ -283,86 +280,23 @@ async function main() {
       if (!p.pendente.length || (aplicar && comPendencias)) throw new Error(aviso);
       console.log(`  ${aviso}`);
     }
-    return { ...p, original: original * 100, images, thumbnail };
+    const limitado = estoqueLimitado(p.slug);
+    const desconto = original * 100 > p.price;
+    const preco = desconto ? `de ${emReais(original * 100)} por ${emReais(p.price)}` : emReais(p.price);
+    const estoque = limitado
+      ? `estoque ${Object.entries(p.estoque).map(([size, stock]) => `${size} ${stock}`).join(", ")}`
+      : "sem limite";
+    return {
+      ...p,
+      images,
+      thumbnail,
+      // A aba SALE só lista peça com desconto; sem desconto, o rótulo não promete SALE
+      eyebrow: desconto ? "SALE" : limitado ? "Estoque limitado" : "Carnaval 2027",
+      rotulo: `${p.name} (${preco}, ${estoque})`,
+    };
   });
 
-  const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: url }) } as never);
-  try {
-    const pedidos = await prisma.order.count();
-    if (pedidos) throw new Error(`há ${pedidos} pedido(s) no banco: nada foi gravado`);
-
-    const novas: { p: (typeof itens)[number]; rotulo: string }[] = [];
-    for (const p of itens) {
-      const estoque = estoqueLimitado(p.slug)
-        ? `estoque ${Object.entries(p.estoque).map(([size, stock]) => `${size} ${stock}`).join(", ")}`
-        : "sem limite";
-      const preco = p.original > p.price ? `de ${emReais(p.original)} por ${emReais(p.price)}` : emReais(p.price);
-      const rotulo = `${p.name} (${preco}, ${estoque})`;
-      if (await prisma.product.findUnique({ where: { slug: p.slug } })) {
-        console.log(`  já existe, pulando: ${rotulo}`);
-        continue;
-      }
-      if (p.pendente.length) console.log(`  a confirmar em ${p.name}: ${p.pendente.join(", ")}`);
-      if (p.pendente.length && !comPendencias) {
-        console.log(`  não cadastrado: ${rotulo}`);
-        continue;
-      }
-      if (!aplicar) {
-        console.log(`  cadastraria: ${rotulo}`);
-        continue;
-      }
-      novas.push({ p, rotulo });
-    }
-    if (!novas.length) return;
-
-    await prisma.$transaction(async (tx) => {
-      if (await tx.order.count()) throw new Error("entrou pedido agora: nada foi gravado");
-      for (const { p } of novas) {
-        const product = await tx.product.create({
-          data: {
-            slug: p.slug,
-            name: p.name,
-            category: p.category,
-            // A aba SALE só lista peça com desconto; sem desconto, o rótulo não promete SALE
-            eyebrow: p.original > p.price ? "SALE" : estoqueLimitado(p.slug) ? "Estoque limitado" : "Carnaval 2027",
-            tagline: p.tagline,
-            blurb: p.blurb,
-            details: p.details,
-            hero: p.images[0],
-            heroExclude: true,
-            thumbnail: p.thumbnail,
-            images: p.images,
-            status: "ACTIVE",
-          },
-        });
-        const attribute = await tx.productAttribute.create({
-          data: { name: "Tamanho", productId: product.id },
-        });
-        for (const [size, stock] of Object.entries(p.estoque)) {
-          const value = await tx.attributeValue.create({
-            data: { value: size, attributeId: attribute.id },
-          });
-          await tx.productVariant.create({
-            data: {
-              sku: `${p.slug}-${size === "Único" ? "unico" : size.toLowerCase().replace("/", "-")}`,
-              price: p.price,
-              stock,
-              images: [],
-              weight: p.weight,
-              width: p.width,
-              height: p.height,
-              length: p.length,
-              productId: product.id,
-              attributeValues: { connect: { id: value.id } },
-            },
-          });
-        }
-      }
-    }, { maxWait: 10000, timeout: 120000 });
-    for (const { rotulo } of novas) console.log(`  cadastrado: ${rotulo}`);
-  } finally {
-    await prisma.$disconnect();
-  }
+  await cadastrar(itens, opcoes);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch(mostrarErro);
