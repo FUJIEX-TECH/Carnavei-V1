@@ -51,7 +51,7 @@ export default function PoliticaDePrivacidade() {
           Política de Privacidade
         </h1>
         <p style={{ fontSize: 14, color: "#7a6f7a", marginBottom: 48 }}>
-          Última atualização: junho de 2026
+          Última atualização: janeiro de 2027
         </p>
 
         <Section title="1. Quem somos">
@@ -70,7 +70,8 @@ export default function PoliticaDePrivacidade() {
               <strong>Dados de cadastro:</strong> nome, e-mail e senha (quando você cria uma conta).
             </li>
             <li>
-              <strong>Dados de entrega:</strong> endereço completo e CPF, para processar pedidos.
+              <strong>Dados de entrega:</strong> endereço completo, telefone e CPF, para processar
+              pedidos.
             </li>
             <li>
               <strong>Dados de pagamento:</strong> processados de forma segura pelo Mercado Pago. A
@@ -126,7 +127,10 @@ export default function PoliticaDePrivacidade() {
               <strong>Google</strong> — analytics e login social (se utilizado).
             </li>
             <li>
-              <strong>Meta (Facebook/Instagram)</strong> — exibição de anúncios relevantes.
+              <strong>Meta (Facebook/Instagram)</strong> — medição e exibição de anúncios. Quando
+              você conclui uma compra, enviamos à Meta o valor e os produtos do pedido, seu e-mail
+              e telefone em formato codificado (hash) e dados técnicos do acesso (endereço IP,
+              navegador e cookies do Pixel).
             </li>
           </ul>
           <p style={{ marginTop: 12 }}>
