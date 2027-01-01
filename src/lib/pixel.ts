@@ -8,7 +8,7 @@ declare global {
   }
 }
 
-type Item = { slug: string; qty: number };
+export type Item = { slug: string; qty: number };
 
 const ESPERA_MAX = 15_000;
 const INTERVALO = 250;
@@ -31,8 +31,9 @@ function quandoPronto(enviar: (fbq: NonNullable<Window["fbq"]>) => void): () => 
   return () => clearInterval(timer);
 }
 
-// O mesmo id (slug) e tipo em todos os eventos
-function dados(itens: Item[], value: number) {
+// O mesmo id (slug) e tipo em todos os eventos, inclusive na compra enviada pelo
+// servidor (src/lib/meta-capi.ts)
+export function dados(itens: Item[], value: number) {
   return {
     content_type: "product",
     content_ids: [...new Set(itens.map((i) => i.slug))],
@@ -66,6 +67,10 @@ const PEDIDO = "carnavei_pixel_pedido";
 
 type Pedido = { preferenceId: string; total: number; itens: Item[] };
 
+// O webhook recebe o mesmo id de pagamento e envia a mesma compra pelo servidor: com
+// o id igual, a Meta não conta em dobro.
+export const idDaCompra = (paymentId: string) => `purchase_${paymentId}`;
+
 export function guardaPedidoDoPixel(pedido: Pedido) {
   try {
     localStorage.setItem(PEDIDO, JSON.stringify(pedido));
@@ -96,10 +101,8 @@ export function pixelPurchase(volta: URLSearchParams): () => void {
     if (!pedido || !(pedido.total > 0) || !pedido.itens?.length) return;
     if (preferenceId && preferenceId !== pedido.preferenceId) return;
     localStorage.removeItem(PEDIDO);
-    // O webhook recebe este mesmo id de pagamento (mercadoPagoPaymentId no pedido):
-    // a API de Conversões deve mandar event_id igual pra Meta não contar em dobro.
     fbq("track", "Purchase", dados(pedido.itens, pedido.total), {
-      eventID: `purchase_${paymentId}`,
+      eventID: idDaCompra(paymentId),
     });
   });
 }

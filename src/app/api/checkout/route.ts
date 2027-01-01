@@ -6,6 +6,7 @@ import { validatePromo } from "@/lib/promo";
 import { quoteShipping } from "@/lib/melhor-envio";
 import { ajustaSacola } from "@/lib/estoque";
 import { aplicaDesconto } from "@/lib/desconto";
+import { rastreioDoCheckout } from "@/lib/meta-capi";
 
 type CheckoutBody = {
   shipping: {
@@ -159,7 +160,10 @@ export async function POST(req: Request) {
         },
       };
 
-  const preference = await mpPreference.create({
+  // Pro webhook enviar a compra à Meta. Sem a API de Conversões ligada, vem vazio.
+  const rastreio = await rastreioDoCheckout();
+
+  const criaPreferencia = (extra: { rastreio?: typeof rastreio }) => mpPreference.create({
     body: {
       items,
       ...(payer ? { payer } : {}),
@@ -194,9 +198,17 @@ export async function POST(req: Request) {
         address: address,
         shipping: shipping,
         promo: appliedPromo,
+        ...extra,
       },
     },
   });
+  // O rastreio é acessório: se o Mercado Pago recusar com ele, a venda segue sem.
+  const preference = await (rastreio
+    ? criaPreferencia({ rastreio }).catch((err) => {
+        console.error("[checkout] preferência falhou com o rastreio, tentando sem", err?.status);
+        return criaPreferencia({});
+      })
+    : criaPreferencia({}));
 
   return NextResponse.json({
     preferenceId: preference.id,

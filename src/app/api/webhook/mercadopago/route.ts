@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { randomBytes, createHmac, timingSafeEqual } from "crypto";
 import { mpPayment } from "@/lib/mercadopago";
 import { db } from "@/lib/db";
@@ -6,6 +6,7 @@ import { comTamanho } from "@/lib/utils";
 import { getMedidas } from "@/lib/medidas";
 import { varianteDoTamanho } from "@/lib/estoque";
 import { estoqueLimitado } from "@/lib/sale";
+import { enviaCompraMeta, type Rastreio } from "@/lib/meta-capi";
 import { sendOrderConfirmationEmail, sendAdminOrderEmail, sendWelcomeEmail } from "@/lib/email";
 
 // Valida a assinatura HMAC do Mercado Pago (header x-signature).
@@ -77,6 +78,7 @@ export async function POST(req: Request) {
     };
     shipping: { id: number; name: string; price: number; days: number; company: string };
     promo?: { code: string; discount: number } | null;
+    rastreio?: Rastreio;
   };
 
   if (!meta?.cart?.length) {
@@ -206,6 +208,21 @@ export async function POST(req: Request) {
     }
     throw err;
   }
+
+  // Compra pra Meta, em paralelo com o resto: nem os e-mails nem a resposta ao Mercado
+  // Pago esperam por ela. Só chega aqui quem criou o pedido, então aviso repetido não
+  // envia de novo.
+  after(
+    enviaCompraMeta({
+      paymentId: mpPaymentId,
+      aprovadoEm: payment.date_approved,
+      itens: meta.cart,
+      total: order.total / 100,
+      email,
+      telefone: meta.address.phone,
+      rastreio: meta.rastreio,
+    })
+  );
 
   if (semEstoque.length) console.error("[estoque] pago sem unidade disponível", order.id, semEstoque);
 
