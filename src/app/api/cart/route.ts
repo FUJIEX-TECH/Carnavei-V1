@@ -24,6 +24,9 @@ export async function POST(req: Request) {
   }
 
   const cart = session.cart ?? [];
+  const naSacola = (itens: CartItem[]) =>
+    itens.find((i) => i.slug === body.slug && i.size === body.size)?.qty ?? 0;
+  const antes = naSacola(cart);
   const idx = cart.findIndex(
     (i) => i.slug === body.slug && i.size === body.size
   );
@@ -36,7 +39,10 @@ export async function POST(req: Request) {
 
   session.cart = await ajustaSacola(cart);
   await session.save();
-  return NextResponse.json(session.cart);
+  // x-adicionadas: quantas entraram de fato, pro evento AddToCart do pixel
+  return NextResponse.json(session.cart, {
+    headers: { "x-adicionadas": String(Math.max(0, naSacola(session.cart) - antes)) },
+  });
 }
 
 export async function DELETE(req: Request) {

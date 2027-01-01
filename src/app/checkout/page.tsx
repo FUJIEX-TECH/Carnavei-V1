@@ -2,15 +2,10 @@
 
 import { DadosEmpresa } from "@/components/store/DadosEmpresa";
 import { type ReactNode, useEffect, useState } from "react";
-
-declare global {
-  interface Window {
-    fbq?: (...args: unknown[]) => void;
-  }
-}
 import Image from "next/image";
 import Link from "next/link";
 import { Loader2, ChevronDown, ChevronUp, Truck, Check } from "lucide-react";
+import { guardaPedidoDoPixel, pixelInitiateCheckout } from "@/lib/pixel";
 
 type CartItem = { slug: string; size: string; qty: number };
 
@@ -150,13 +145,7 @@ export default function CheckoutPage() {
     if (!selectedShipping) return;
     setSubmitting(true);
 
-    if (typeof window !== "undefined" && typeof window.fbq === "function") {
-      window.fbq("track", "InitiateCheckout", {
-        currency: "BRL",
-        value: orderTotal,
-        num_items: cart.reduce((s, i) => s + i.qty, 0),
-      });
-    }
+    pixelInitiateCheckout(cart, orderTotal);
 
     try {
       const res = await fetch("/api/checkout", {
@@ -172,8 +161,11 @@ export default function CheckoutPage() {
       const url = data.initPoint ?? data.sandboxInitPoint;
       if (url) {
         // Total do servidor (o que foi pro Mercado Pago), não o do resumo
-        sessionStorage.setItem("mp_order_total", String(data.total ?? orderTotal));
-        sessionStorage.setItem("mp_order_items", String(cart.reduce((s, i) => s + i.qty, 0)));
+        guardaPedidoDoPixel({
+          preferenceId: data.preferenceId,
+          total: data.total ?? orderTotal,
+          itens: cart.map(({ slug, qty }) => ({ slug, qty })),
+        });
         window.location.href = url;
       } else {
         // Ex.: frete mudou ou ficou indisponível na re-cotação do servidor

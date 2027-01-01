@@ -12,6 +12,7 @@ import { prazoProducao } from "@/lib/prazos";
 import { isSobMedida } from "@/lib/sob-medida";
 import { fotoLeve } from "@/lib/foto-leve";
 import { videoDoProduto } from "@/lib/videos";
+import { pixelAddToCart, pixelViewContent } from "@/lib/pixel";
 import "../produto.css";
 
 export function ProductPageClient({
@@ -45,6 +46,11 @@ export function ProductPageClient({
   const [slideIdx, setSlideIdx] = useState(0);
   const detailsRef = useRef<HTMLElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
+
+  useEffect(
+    () => pixelViewContent(product.id, product.name, product.price),
+    [product.id, product.name, product.price]
+  );
 
   useEffect(() => {
     if (lightboxIdx === null) return;
@@ -153,11 +159,14 @@ export function ProductPageClient({
   }, []);
 
   const handleAdd = async () => {
-    await fetch("/api/cart", {
+    const res = await fetch("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slug: product.id, size, qty }),
     });
+    // Quantas entraram de fato: zero se a peça esgotou ou a sacola já estava no limite
+    const entraram = res.ok ? Number(res.headers.get("x-adicionadas")) : 0;
+    if (entraram > 0) pixelAddToCart(product.id, product.name, product.price, entraram);
     setAdded(true);
     setTimeout(() => setAdded(false), 2400);
     // Abre a sacola e recarrega seus itens — feedback claro pós-adição
